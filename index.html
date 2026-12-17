@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+  <title>Bureau en folie</title>
+  <meta name="description" content="Un jeu de plateforme-puzzle avec João : 8 cafés par étage, des escaliers, des portes et des ennuis de bureau." />
+  <meta name="theme-color" content="#172040" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Bureau en folie" />
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+  <link rel="icon" href="icons/icon-192.png" />
+  <style>
+    html, body { margin: 0; height: 100%; background: #172040; overflow: hidden; touch-action: none; -webkit-user-select: none; user-select: none; }
+    #game { width: 100vw; height: 100vh; height: 100dvh; }
+    #rotate { display: none; position: fixed; inset: 0; background: #172040; color: #fff6e6; font: bold 22px "Trebuchet MS", sans-serif; text-align: center; align-items: center; justify-content: center; flex-direction: column; gap: 16px; z-index: 10; }
+    #rotate span { font-size: 56px; }
+    @media (orientation: landscape) and (pointer: coarse) and (max-height: 600px) { #rotate { display: flex; } }
+  </style>
+</head>
+<body>
+  <div id="game"></div>
+  <div id="rotate"><span>📱</span>Tiens ton téléphone<br />à la verticale pour jouer</div>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

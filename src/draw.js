@@ -1,0 +1,170 @@
+// Décor et objets dessinés en code, au trait épais prune comme les planches.
+import Phaser from 'phaser';
+
+export const COL = {
+  ink: 0x3a1f2b,
+  night1: 0x172040,
+  night2: 0x2b3462,
+  wall: 0xefe3cf,
+  wallShade: 0xe2d2b8,
+  floor: 0xb8774a,
+  floorTop: 0xd39a62,
+  stair: 0xc98a55,
+  door: 0x6d4fa1,
+  doorB: 0x2f8f83,
+  cream: 0xfff6e6,
+  coffee: 0x6b3b22,
+  card: 0xc79a5b,
+  red: 0xe0453a,
+  gold: 0xf2b84b,
+};
+export const FONT = '"Trebuchet MS", "Avenir Next", Verdana, sans-serif';
+
+export function makeTextures(scene) {
+  if (scene.textures.exists('cup')) return;
+  const g = scene.make.graphics({ x: 0, y: 0, add: false });
+
+  // tasse
+  g.lineStyle(4, COL.ink);
+  g.fillStyle(COL.cream);
+  g.fillRoundedRect(6, 14, 26, 26, 6);
+  g.strokeRoundedRect(6, 14, 26, 26, 6);
+  g.strokeCircle(36, 26, 7);
+  g.fillStyle(COL.coffee);
+  g.fillEllipse(19, 16, 22, 7);
+  g.lineStyle(3, COL.ink);
+  g.strokeEllipse(19, 16, 22, 7);
+  g.generateTexture('cup', 46, 44);
+  g.clear();
+
+  // vapeur
+  g.lineStyle(3, 0xffffff, 0.8);
+  g.beginPath();
+  g.moveTo(6, 22); g.lineTo(2, 15); g.lineTo(7, 8); g.lineTo(3, 1);
+  g.moveTo(16, 22); g.lineTo(12, 15); g.lineTo(17, 8); g.lineTo(13, 1);
+  g.strokePath();
+  g.generateTexture('steam', 20, 24);
+  g.clear();
+
+  // carton d'archives
+  g.fillStyle(COL.card);
+  g.lineStyle(4, COL.ink);
+  g.fillRoundedRect(3, 3, 50, 40, 4);
+  g.strokeRoundedRect(3, 3, 50, 40, 4);
+  g.fillStyle(0xe8c48a);
+  g.fillRect(22, 4, 12, 38);
+  g.lineStyle(3, COL.ink);
+  g.strokeRect(14, 14, 28, 12);
+  g.fillStyle(COL.cream);
+  g.fillRect(16, 16, 24, 8);
+  g.generateTexture('box', 56, 46);
+  g.clear();
+
+  // cœur
+  g.fillStyle(COL.red);
+  g.lineStyle(3, COL.ink);
+  g.fillCircle(8, 9, 6); g.fillCircle(18, 9, 6);
+  g.fillTriangle(2.5, 11, 23.5, 11, 13, 23);
+  g.strokeCircle(8, 9, 6); g.strokeCircle(18, 9, 6);
+  g.fillCircle(8, 9, 4.5); g.fillCircle(18, 9, 4.5);
+  g.generateTexture('heart', 26, 26);
+  g.destroy();
+}
+
+export function drawBackground(scene) {
+  const W = scene.scale.width, H = scene.scale.height;
+  const g = scene.add.graphics();
+  g.fillGradientStyle(COL.night1, COL.night1, COL.night2, COL.night2, 1);
+  g.fillRect(0, 0, W, H);
+  // ville la nuit derrière les fenêtres
+  const rnd = new Phaser.Math.RandomDataGenerator(['esch']);
+  for (let i = 0; i < 12; i++) {
+    const w = rnd.between(40, 90), h = rnd.between(260, 700), x = rnd.between(-20, W - 40);
+    g.fillStyle(0x10162e, 1);
+    g.fillRect(x, H - h, w, h);
+    for (let y = H - h + 10; y < H - 10; y += 18) for (let xx = x + 8; xx < x + w - 8; xx += 14)
+      if (rnd.frac() < 0.35) { g.fillStyle(COL.gold, rnd.realInRange(0.35, 0.9)); g.fillRect(xx, y, 6, 8); }
+  }
+  // lune
+  g.fillStyle(0xfff1c9, 0.9);
+  g.fillCircle(W - 70, 130, 26);
+  g.fillStyle(COL.night1, 1);
+  g.fillCircle(W - 58, 122, 22);
+  return g;
+}
+
+export function drawBuilding(scene, L) {
+  const W = scene.scale.width;
+  const g = scene.add.graphics();
+  const F = L.floors;
+  const gap = F[0] - F[1];
+  const x0 = 30, x1 = W - 30;
+  // murs intérieurs par étage, avec grandes baies vitrées
+  for (let i = 0; i < F.length; i++) {
+    const top = F[i] - gap + 18;
+    g.fillStyle(COL.wall, 0.16);
+    g.fillRect(x0, top, x1 - x0, gap - 18);
+    for (let x = 60; x < x1 - 100; x += 160) {
+      g.lineStyle(3, COL.ink, 0.5);
+      g.strokeRoundedRect(x, top + 24, 110, 96, 6);
+      g.lineStyle(2, COL.ink, 0.35);
+      g.lineBetween(x + 55, top + 24, x + 55, top + 120);
+    }
+  }
+  // toit
+  const roof = F[F.length - 1] - gap + 18;
+  g.fillStyle(COL.ink);
+  g.fillRect(x0 - 12, roof - 14, x1 - x0 + 24, 16);
+  // sols
+  for (const y of F) {
+    g.fillStyle(COL.floor);
+    g.fillRect(x0, y, x1 - x0, 18);
+    g.fillStyle(COL.floorTop);
+    g.fillRect(x0, y, x1 - x0, 6);
+    g.lineStyle(4, COL.ink);
+    g.strokeRect(x0, y, x1 - x0, 18);
+  }
+  // murs latéraux
+  g.fillStyle(COL.ink);
+  g.fillRect(x0 - 10, roof - 2, 12, F[0] - roof + 20);
+  g.fillRect(x1 - 2, roof - 2, 12, F[0] - roof + 20);
+  // escaliers
+  for (const s of L.stairs) drawStair(g, s.bx, F[s.from], s.tx, F[s.from + 1]);
+  return g;
+}
+
+function drawStair(g, x0, y0, x1, y1) {
+  const n = 10;
+  const dir = Math.sign(x1 - x0);
+  const sw = Math.abs(x1 - x0) / n, sh = (y0 - y1) / n;
+  for (let i = 0; i < n; i++) {
+    const x = dir > 0 ? x0 + i * sw : x0 - (i + 1) * sw;
+    const y = y0 - (i + 1) * sh;
+    g.fillStyle(COL.stair);
+    g.fillRect(x, y, sw + 1, sh);
+    g.fillStyle(COL.floorTop);
+    g.fillRect(x, y, sw + 1, 4);
+    g.lineStyle(3, COL.ink);
+    g.strokeRect(x, y, sw, sh);
+  }
+  // rampe
+  g.lineStyle(4, COL.ink);
+  g.lineBetween(x0, y0 - 46, x1, y1 - 46);
+  g.lineBetween(x0, y0 - 46, x0, y0);
+  g.lineBetween(x1, y1 - 46, x1, y1);
+}
+
+export function drawDoor(scene, d, y) {
+  const c = d.id === 'A' || d.id === 'C' ? COL.door : COL.doorB;
+  const g = scene.add.graphics();
+  g.fillStyle(c);
+  g.lineStyle(4, COL.ink);
+  g.fillRoundedRect(d.x - 26, y - 92, 52, 92, { tl: 10, tr: 10, bl: 0, br: 0 });
+  g.strokeRoundedRect(d.x - 26, y - 92, 52, 92, { tl: 10, tr: 10, bl: 0, br: 0 });
+  g.fillStyle(COL.cream, 0.85);
+  g.fillRoundedRect(d.x - 14, y - 80, 28, 22, 4);
+  g.fillStyle(COL.gold);
+  g.fillCircle(d.x + 15, y - 42, 4);
+  scene.add.text(d.x, y - 69, d.id, { fontFamily: FONT, fontSize: '16px', fontStyle: 'bold', color: '#3a1f2b' }).setOrigin(0.5);
+  return g;
+}

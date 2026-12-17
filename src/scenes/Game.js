@@ -1,0 +1,377 @@
+import Phaser from 'phaser';
+import { LEVELS, W, H, MIN_X, MAX_X } from '../levels.js';
+import { sfx, isMuted, toggleMute } from '../sfx.js';
+import { COL, FONT, makeTextures, drawBackground, drawBuilding, drawDoor } from '../draw.js';
+
+const WALK = 150;
+const STAIR_TIME = 1000;
+const JOAO_SCALE = 0.52;
+
+const ENEMY = {
+  pourriel: { tex: 'pourriel_face', scale: 0.34, speed: 62, brain: 'chase', float: true },
+  gobetout: { tex: 'gobetout_profil', scale: 0.36, speed: 58, brain: 'patrol' },
+};
+
+export class Game extends Phaser.Scene {
+  constructor() { super('Game'); }
+
+  init(data) {
+    this.levelIndex = data.level ?? 0;
+    this.lives = data.lives ?? 5;
+    this.score = data.score ?? 0;
+    this.scoreAtStart = this.score;
+  }
+
+  create() {
+    this.L = LEVELS[this.levelIndex];
+    const L = this.L;
+    makeTextures(this);
+    drawBackground(this);
+    drawBuilding(this, L);
+    L.doors.forEach((d) => drawDoor(this, d, L.floors[d.floor]));
+
+    this.cups = L.cups.map(([f, x], i) => {
+      const y = L.floors[f];
+      const cup = this.add.image(x, y - 26, 'cup').setOrigin(0.5, 1);
+      const steam = this.add.image(x - 2, y - 68, 'steam').setOrigin(0.5, 1).setAlpha(0.7);
+      this.tweens.add({ targets: cup, y: y - 32, duration: 900 + i * 40, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+      this.tweens.add({ targets: steam, y: y - 80, alpha: 0.15, duration: 1100, repeat: -1 });
+      return { floor: f, x, cup, steam, taken: false };
+    });
+    this.taken = 0;
+
+    this.boxes = L.boxes.map((b) => ({
+      floor: b.floor, x: b.x, vx: 0,
+      img: this.add.image(b.x, L.floors[b.floor] + 2, 'box').setOrigin(0.5, 1),
+    }));
+
+    this.enemies = L.enemies.map((e) => this.spawnEnemy(e));
+
+    this.player = {
+      floor: L.start.floor, x: L.start.x, y: L.floors[L.start.floor], dir: 1,
+      state: 'walk', st: null, still: 0,
+      spr: this.add.image(L.start.x, L.floors[L.start.floor] + 4, 'joao_marche_1').setOrigin(0.5, 1).setScale(JOAO_SCALE),
+    };
+    this.walkFrame = 0;
+    this.walkClock = 0;
+    this.invuln = 1500; // départ en douceur : quelques instants sans danger
+    this.ended = false;
+
+    this.keys = this.input.keyboard.createCursorKeys();
+    this.wasd = this.input.keyboard.addKeys('W,A,S,D');
+    this.touch = { left: false, right: false, up: false, down: false };
+    this.buildHud();
+    this.buildTouchPad();
+
+    this.cameras.main.fadeIn(350, 23, 32, 64);
+  }
+
+  spawnEnemy(e) {
+    const def = ENEMY[e.type];
+    const y = this.L.floors[e.floor];
+    const spr = this.add.image(e.x, y, def.tex).setOrigin(0.5, 1).setScale(def.scale);
+    return { ...e, def, y, dir: 1, state: 'walk', st: null, spr, t: Math.random() * 10, out: false };
+  }
+
+  // ---------- HUD ----------
+  buildHud() {
+    const panel = this.add.graphics();
+    panel.fillStyle(0x0d1226, 0.78);
+    panel.fillRoundedRect(12, 14, W - 24, 92, 18);
+    this.add.text(30, 40, `Niveau ${this.L.num} · ${this.L.name}`, { fontFamily: FONT, fontSize: '20px', fontStyle: 'bold', color: '#fff6e6' }).setOrigin(0, 0.5);
+    const home = this.add.text(W - 92, 40, '⌂', { fontFamily: FONT, fontSize: '30px', color: '#fff6e6' }).setOrigin(0.5).setInteractive({ useHandCursor: true });
+    home.on('pointerdown', () => this.scene.start('Title'));
+    const mute = this.add.text(W - 44, 40, isMuted() ? '🔇' : '🔊', { fontSize: '24px' }).setOrigin(0.5).setInteractive({ useHandCursor: true });
+    mute.on('pointerdown', () => mute.setText(toggleMute() ? '🔇' : '🔊'));
+    this.add.image(42, 80, 'cup').setScale(0.6);
+    this.cupText = this.add.text(62, 80, '', { fontFamily: FONT, fontSize: '22px', fontStyle: 'bold', color: '#f2b84b' }).setOrigin(0, 0.5);
+    this.hearts = [];
+    for (let i = 0; i < 5; i++) this.hearts.push(this.add.image(180 + i * 30, 80, 'heart').setScale(0.9));
+    this.scoreText = this.add.text(W - 30, 80, '', { fontFamily: FONT, fontSize: '20px', fontStyle: 'bold', color: '#fff6e6' }).setOrigin(1, 0.5);
+    this.refreshHud();
+  }
+
+  refreshHud() {
+    this.cupText.setText(`${this.taken}/${this.cups.length}`);
+    this.hearts.forEach((h, i) => h.setAlpha(i < this.lives ? 1 : 0.18));
+    this.scoreText.setText(`${this.score} pts`);
+  }
+
+  // Zone de commande sous l'immeuble, à portée de pouce en tenant le téléphone d'une main.
+  buildTouchPad() {
+    this.input.addPointer(3);
+    const pad = this.add.graphics();
+    pad.fillStyle(0x0d1226, 0.55);
+    pad.fillRoundedRect(12, 790, W - 24, 156, 26);
+    if (!this.sys.game.device.input.touch) {
+      this.add.text(W / 2, 868, '← → marcher\n↑ ↓ escaliers et portes\nfonce dans un carton pour le lancer', { fontFamily: FONT, fontSize: '19px', color: '#c9cbe0', align: 'center', lineSpacing: 8 }).setOrigin(0.5);
+      return;
+    }
+    const mk = (x, y, label, key) => {
+      const c = this.add.circle(x, y, 40, 0xffffff, 0.12).setStrokeStyle(4, 0xf2b84b, 0.55).setDepth(50).setInteractive();
+      this.add.text(x, y, label, { fontFamily: FONT, fontSize: '36px', color: '#fff6e6' }).setOrigin(0.5).setDepth(51);
+      const on = () => { this.touch[key] = true; c.setFillStyle(0xf2b84b, 0.35); };
+      const off = () => { this.touch[key] = false; c.setFillStyle(0xffffff, 0.12); };
+      c.on('pointerdown', on); c.on('pointerup', off); c.on('pointerout', off);
+    };
+    mk(80, 868, '◀', 'left'); mk(200, 868, '▶', 'right');
+    mk(452, 826, '▲', 'up'); mk(452, 908, '▼', 'down');
+  }
+
+  input4() {
+    const k = this.keys, w = this.wasd, t = this.touch;
+    return {
+      left: k.left.isDown || w.A.isDown || t.left,
+      right: k.right.isDown || w.D.isDown || t.right,
+      up: k.up.isDown || w.W.isDown || t.up,
+      down: k.down.isDown || w.S.isDown || t.down,
+    };
+  }
+
+  // ---------- boucle ----------
+  update(_, dtMs) {
+    const dt = Math.min(dtMs, 50) / 1000;
+    if (this.invuln > 0) {
+      this.invuln -= dtMs;
+      this.player.spr.setAlpha(this.invuln > 0 && Math.floor(this.invuln / 120) % 2 ? 0.45 : 1);
+    }
+    if (!this.ended) this.updatePlayer(dt);
+    this.updateBoxes(dt);
+    this.enemies.forEach((e) => this.updateEnemy(e, dt));
+    if (!this.ended) this.checkPickups();
+    if (!this.ended && this.invuln <= 0) this.checkHits();
+  }
+
+  updatePlayer(dt) {
+    const p = this.player, L = this.L, inp = this.input4();
+    if (p.state === 'stairs') {
+      this.advanceStairs(p, dt, STAIR_TIME);
+      this.animateWalk(dt, true);
+    } else if (p.state === 'walk') {
+      let vx = 0;
+      if (inp.left) vx = -WALK;
+      if (inp.right) vx = WALK;
+      if (vx) {
+        p.dir = Math.sign(vx);
+        p.x = Phaser.Math.Clamp(p.x + vx * dt, MIN_X, MAX_X);
+        this.tryKick(p);
+      }
+      this.animateWalk(dt, !!vx);
+
+      const s = inp.up
+        ? L.stairs.find((s) => s.from === p.floor && Math.abs(p.x - s.bx) < 20)
+        : inp.down ? L.stairs.find((s) => s.from + 1 === p.floor && Math.abs(p.x - s.tx) < 20) : null;
+      if (s) {
+        this.enterStairs(p, s, inp.up);
+        sfx.stairs(inp.up);
+      } else if (!(inp.up || inp.down)) {
+        this.doorLock = false;
+      } else if (!this.doorLock) {
+        // sans ce verrou, garder ↑ appuyé renverrait João de porte en porte en boucle
+        const d = L.doors.find((d) => d.floor === p.floor && Math.abs(p.x - d.x) < 22);
+        if (d) this.useDoor(p, d);
+      }
+    }
+    p.spr.setPosition(p.x, p.y + 4);
+  }
+
+  animateWalk(dt, moving) {
+    const p = this.player;
+    if (moving) {
+      p.still = 0;
+      this.walkClock += dt;
+      if (this.walkClock > 0.085) { this.walkClock = 0; this.walkFrame = (this.walkFrame + 1) % 6; }
+      p.spr.setTexture(`joao_marche_${this.walkFrame + 1}`).setFlipX(p.dir < 0);
+    } else {
+      p.still += dt;
+      if (p.still > 0.7) p.spr.setTexture('joao_neutre').setFlipX(false);
+      else p.spr.setTexture('joao_marche_1').setFlipX(p.dir < 0);
+    }
+  }
+
+  enterStairs(ent, s, up) {
+    const F = this.L.floors;
+    const a = up ? { x: s.bx, y: F[s.from] } : { x: s.tx, y: F[s.from + 1] };
+    const b = up ? { x: s.tx, y: F[s.from + 1] } : { x: s.bx, y: F[s.from] };
+    ent.state = 'stairs';
+    ent.st = { a, b, t: 0, toFloor: up ? s.from + 1 : s.from };
+    ent.dir = Math.sign(b.x - a.x);
+  }
+
+  advanceStairs(ent, dt, dur) {
+    const st = ent.st;
+    st.t = Math.min(1, st.t + (dt * 1000) / dur);
+    ent.x = Phaser.Math.Linear(st.a.x, st.b.x, st.t);
+    ent.y = Phaser.Math.Linear(st.a.y, st.b.y, st.t);
+    if (st.t >= 1) { ent.floor = st.toFloor; ent.state = 'walk'; ent.st = null; }
+  }
+
+  useDoor(p, d) {
+    const other = this.L.doors.find((o) => o.id === d.to);
+    p.state = 'door';
+    this.invuln = Math.max(this.invuln, 500);
+    sfx.door();
+    this.tweens.add({
+      targets: p.spr, alpha: 0, scaleX: JOAO_SCALE * 0.6, duration: 180,
+      onComplete: () => {
+        p.floor = other.floor; p.x = other.x; p.y = this.L.floors[other.floor];
+        p.spr.setPosition(p.x, p.y + 4);
+        this.tweens.add({
+          targets: p.spr, alpha: 1, scaleX: JOAO_SCALE, duration: 200,
+          onComplete: () => { p.state = 'walk'; this.doorLock = true; },
+        });
+      },
+    });
+  }
+
+  // ---------- carton ----------
+  tryKick(p) {
+    for (const b of this.boxes) {
+      if (b.vx || b.floor !== p.floor) continue;
+      const dx = b.x - p.x;
+      if (Math.sign(dx) === p.dir && Math.abs(dx) < 42) {
+        b.vx = 520 * p.dir;
+        sfx.kick();
+        this.tweens.add({ targets: b.img, angle: 8 * p.dir, duration: 90, yoyo: true });
+      }
+    }
+  }
+
+  updateBoxes(dt) {
+    for (const b of this.boxes) {
+      if (!b.vx) continue;
+      b.x += b.vx * dt;
+      if (b.x < MIN_X || b.x > MAX_X) {
+        b.x = Phaser.Math.Clamp(b.x, MIN_X, MAX_X);
+        b.vx = 0;
+        this.cameras.main.shake(90, 0.004);
+      }
+      b.img.x = b.x;
+      for (const e of this.enemies) {
+        if (e.out || e.state !== 'walk' || e.floor !== b.floor) continue;
+        if (Math.abs(e.x - b.x) < 44) this.knockOut(e);
+      }
+    }
+  }
+
+  knockOut(e) {
+    e.out = true;
+    this.score += 500;
+    sfx.ko();
+    const pts = this.add.text(e.x, e.y - 80, '+500', { fontFamily: FONT, fontSize: '22px', fontStyle: 'bold', color: '#f2b84b' }).setOrigin(0.5);
+    this.tweens.add({ targets: pts, y: pts.y - 50, alpha: 0, duration: 900, onComplete: () => pts.destroy() });
+    this.tweens.add({ targets: e.spr, y: e.spr.y - 260, angle: 720, alpha: 0, duration: 900, ease: 'Cubic.out' });
+    this.refreshHud();
+  }
+
+  // ---------- ennemis ----------
+  updateEnemy(e, dt) {
+    if (e.out) return;
+    e.t += dt;
+    const def = e.def;
+    if (e.state === 'stairs') {
+      this.advanceStairs(e, dt, STAIR_TIME * 1.5);
+    } else if (def.brain === 'patrol') {
+      e.x += e.dir * def.speed * dt;
+      if (e.x > e.b) { e.x = e.b; e.dir = -1; }
+      if (e.x < e.a) { e.x = e.a; e.dir = 1; }
+    } else if (def.brain === 'chase' && !this.ended) {
+      const p = this.player;
+      const target = p.state === 'stairs' ? p.st.toFloor : p.floor;
+      let goal;
+      if (target === e.floor) goal = p.x;
+      else {
+        const up = target > e.floor;
+        const s = up ? this.L.stairs.find((s) => s.from === e.floor) : this.L.stairs.find((s) => s.from + 1 === e.floor);
+        goal = up ? s.bx : s.tx;
+        if (Math.abs(e.x - goal) < 4) { this.enterStairs(e, s, up); return; }
+      }
+      const dx = goal - e.x;
+      if (Math.abs(dx) > 2) { e.dir = Math.sign(dx); e.x += e.dir * Math.min(Math.abs(dx), def.speed * dt); }
+    }
+    const bob = def.float ? Math.sin(e.t * 5) * 6 - 18 : Math.sin(e.t * 18) * 1.2;
+    e.spr.setPosition(e.x, e.y + bob + (def.float ? 0 : 4));
+    if (def.float) {
+      e.spr.setScale(def.scale * (1 + Math.sin(e.t * 14) * 0.03), def.scale * (1 - Math.sin(e.t * 14) * 0.04));
+      e.spr.setAngle(e.dir * 6);
+    } else e.spr.setFlipX(e.dir < 0);
+  }
+
+  // ---------- règles ----------
+  checkPickups() {
+    const p = this.player;
+    for (const c of this.cups) {
+      if (c.taken || c.floor !== p.floor || p.state !== 'walk') continue;
+      if (Math.abs(c.x - p.x) < 26) {
+        c.taken = true;
+        sfx.cup(this.taken);
+        this.taken += 1;
+        this.score += 100;
+        c.steam.destroy();
+        this.tweens.add({ targets: c.cup, y: c.cup.y - 60, scale: 1.5, alpha: 0, duration: 380, ease: 'Back.out' });
+        this.refreshHud();
+        if (this.taken === this.cups.length) this.win();
+      }
+    }
+  }
+
+  checkHits() {
+    const p = this.player;
+    if (p.state === 'door') return;
+    for (const e of this.enemies) {
+      if (e.out) continue;
+      const ey = e.def.float ? e.y : e.y;
+      if (Math.abs(e.x - p.x) < 32 && Math.abs(ey - p.y) < 40) return this.hurt();
+    }
+  }
+
+  hurt() {
+    this.ended = true;
+    const p = this.player;
+    p.spr.setTexture('joao_triste').setFlipX(false).setAlpha(1);
+    sfx.hit();
+    this.tweens.add({ targets: p.spr, y: p.spr.y - 30, duration: 220, yoyo: true, ease: 'Quad.out' });
+    const lives = this.lives - 1;
+    this.time.delayedCall(1500, () => {
+      if (lives > 0) {
+        this.cameras.main.fadeOut(300, 23, 32, 64);
+        this.time.delayedCall(320, () => this.scene.restart({ level: this.levelIndex, lives, score: this.scoreAtStart }));
+      } else {
+        this.lives = 0;
+        this.refreshHud();
+        this.panel('Pas grave !', 'Un bon café, et on reprend.', 'Rejouer', () => this.scene.restart({ level: this.levelIndex, lives: 5, score: 0 }));
+      }
+    });
+  }
+
+  win() {
+    this.ended = true;
+    const p = this.player;
+    p.spr.setTexture('joao_cafe').setFlipX(false).setAlpha(1);
+    sfx.win();
+    this.tweens.add({ targets: p.spr, y: p.spr.y - 24, duration: 260, yoyo: true, repeat: 2, ease: 'Quad.out' });
+    this.time.delayedCall(1300, () => {
+      const next = LEVELS[this.levelIndex + 1];
+      if (next) this.panel('Niveau terminé !', `${this.score} pts`, 'Niveau suivant', () => this.scene.restart({ level: this.levelIndex + 1, lives: Math.min(9, this.lives + 1), score: this.score }));
+      else this.panel('Niveau terminé !', `${this.score} pts · le niveau 2 arrive bientôt`, 'Rejouer', () => this.scene.restart({ level: this.levelIndex, lives: 5, score: 0 }));
+    });
+  }
+
+  panel(title, sub, cta, onCta) {
+    const box = this.add.container(W / 2, H / 2 - 40).setDepth(100);
+    const g = this.add.graphics();
+    g.fillStyle(0x0d1226, 0.92);
+    g.fillRoundedRect(-230, -110, 460, 220, 24);
+    g.lineStyle(4, COL.gold);
+    g.strokeRoundedRect(-230, -110, 460, 220, 24);
+    const t = this.add.text(0, -58, title, { fontFamily: FONT, fontSize: '34px', fontStyle: 'bold', color: '#fff6e6' }).setOrigin(0.5);
+    const s = this.add.text(0, -12, sub, { fontFamily: FONT, fontSize: '18px', color: '#f2b84b' }).setOrigin(0.5);
+    const btn = this.add.text(0, 58, `  ${cta}  `, { fontFamily: FONT, fontSize: '24px', fontStyle: 'bold', color: '#172040', backgroundColor: '#f2b84b', padding: { x: 18, y: 10 } })
+      .setOrigin(0.5).setInteractive({ useHandCursor: true });
+    btn.on('pointerdown', () => { sfx.bip(); onCta(); });
+    this.input.keyboard.once('keydown-ENTER', () => { sfx.bip(); onCta(); });
+    box.add([g, t, s, btn]);
+    box.setScale(0.6).setAlpha(0);
+    this.tweens.add({ targets: box, scale: 1, alpha: 1, duration: 260, ease: 'Back.out' });
+  }
+}
