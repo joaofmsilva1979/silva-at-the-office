@@ -17,8 +17,17 @@ const WORDS = {
   porte: 'door',
 };
 
+// Variantes entendues par la dictée (« à gauche » collé, accents, homophones approximatifs)
+const PREFIX = [['gauch', 'left'], ['agauch', 'left'], ['goch', 'left'], ['adroit', 'right'], ['droit', 'right'], ['stop', 'stop'], ['arret', 'stop'], ['mont', 'up'], ['descen', 'down'], ['desend', 'down'], ['port', 'door']];
+
 export function parseWord(w) {
-  return WORDS[w.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z]/g, '')] ?? null;
+  const k = w.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z]/g, '');
+  if (!k) return null;
+  return WORDS[k] ?? PREFIX.find(([p]) => k.startsWith(p))?.[1] ?? null;
+}
+
+export function commandsIn(text) {
+  return text.split(/[\s'’,.!?-]+/).map(parseWord).filter(Boolean);
 }
 
 export function bindVoice(command, status) { onCommand = command; onStatus = status; }
@@ -36,16 +45,18 @@ function start() {
   rec.lang = 'fr-FR';
   rec.continuous = true;
   rec.interimResults = true; // agir sur les résultats provisoires fait gagner ~0,5 s de réaction
+  // On compte les COMMANDES déjà exécutées par phrase (et pas les mots) : Safari réécrit souvent
+  // la phrase provisoire, mais la suite de commandes reconnues, elle, reste stable.
   const done = new Map();
   rec.onresult = (ev) => {
     for (let i = ev.resultIndex; i < ev.results.length; i++) {
-      const words = ev.results[i][0].transcript.split(/\s+/).filter(Boolean);
+      const r = ev.results[i];
+      const text = r[0].transcript.trim();
+      const cmds = commandsIn(text);
       const from = done.get(i) ?? 0;
-      for (let k = from; k < words.length; k++) {
-        const cmd = parseWord(words[k]);
-        if (cmd) { onCommand?.(cmd); onStatus?.(`🎤 « ${words[k]} »`); }
-      }
-      done.set(i, words.length);
+      cmds.slice(from).forEach((c) => onCommand?.(c));
+      done.set(i, Math.max(from, cmds.length));
+      onStatus?.(`🎤 « ${text.split(/\s+/).slice(-3).join(' ')} »`);
     }
   };
   rec.onerror = (e) => {

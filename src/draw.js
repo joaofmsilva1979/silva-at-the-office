@@ -1,5 +1,6 @@
 // Décor et objets dessinés en code, au trait épais prune comme les planches.
 import Phaser from 'phaser';
+import { W as GW, H as GH } from './levels.js';
 
 export const COL = {
   ink: 0x3a1f2b,
@@ -72,7 +73,7 @@ export function makeTextures(scene) {
 }
 
 export function drawBackground(scene) {
-  const W = scene.scale.width, H = scene.scale.height;
+  const W = GW, H = GH; // taille du monde, pas du canevas (qui est ×Z)
   const g = scene.add.graphics();
   g.fillGradientStyle(COL.night1, COL.night1, COL.night2, COL.night2, 1);
   g.fillRect(0, 0, W, H);
@@ -94,7 +95,7 @@ export function drawBackground(scene) {
 }
 
 export function drawBuilding(scene, L) {
-  const W = scene.scale.width;
+  const W = GW;
   const g = scene.add.graphics();
   const F = L.floors;
   const gap = F[0] - F[1];

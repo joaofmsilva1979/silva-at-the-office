@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { LEVELS, W, H, MIN_X, MAX_X } from '../levels.js';
+import { LEVELS, W, H, OY, Z, MIN_X, MAX_X } from '../levels.js';
 import { sfx, isMuted, toggleMute } from '../sfx.js';
 import { voiceSupported, voiceOn, toggleVoice, bindVoice } from '../voice.js';
 import { COL, FONT, makeTextures, drawBackground, drawBuilding, drawDoor } from '../draw.js';
@@ -25,8 +25,10 @@ export class Game extends Phaser.Scene {
   }
 
   create() {
-    this.L = LEVELS[this.levelIndex];
+    const base = LEVELS[this.levelIndex];
+    this.L = { ...base, floors: base.floors.map((y) => y + OY) };
     const L = this.L;
+    this.cameras.main.setZoom(Z).centerOn(W / 2, H / 2);
     makeTextures(this);
     drawBackground(this);
     drawBuilding(this, L);
@@ -83,7 +85,13 @@ export class Game extends Phaser.Scene {
     const y = this.L.floors[e.floor];
     const spr = this.add.image(e.x, y, def.tex).setOrigin(0.5, 1).setScale(def.scale);
     const speed = def.brain === 'chase' ? this.diff.chaseSpeed : this.diff.patrolSpeed;
-    return { ...e, def, speed, y, dir: 1, state: 'walk', st: null, spr, t: Math.random() * 10, out: false };
+    const sleep = def.brain === 'chase' ? (this.diff.wakeAfter ?? 0) / 1000 : 0;
+    let zzz = null;
+    if (sleep > 0) {
+      zzz = this.add.text(e.x + 30, y - 95, 'z z z', { fontFamily: FONT, fontSize: '20px', fontStyle: 'bold', color: '#c9cbe0' }).setOrigin(0.5).setDepth(20);
+      this.tweens.add({ targets: zzz, y: y - 110, alpha: 0.4, duration: 700, yoyo: true, repeat: -1 });
+    }
+    return { ...e, def, speed, y, dir: 1, state: 'walk', st: null, spr, t: Math.random() * 10, out: false, sleep, zzz };
   }
 
   // ---------- HUD ----------
@@ -92,14 +100,20 @@ export class Game extends Phaser.Scene {
     panel.fillStyle(0x0d1226, 0.78);
     panel.fillRoundedRect(12, 14, W - 24, 92, 18);
     this.add.text(30, 40, `Niveau ${this.L.num} · ${this.L.name}`, { fontFamily: FONT, fontSize: '20px', fontStyle: 'bold', color: '#fff6e6' }).setOrigin(0, 0.5);
-    const home = this.add.text(W - 92, 40, '⌂', { fontFamily: FONT, fontSize: '30px', color: '#fff6e6' }).setOrigin(0.5).setInteractive({ useHandCursor: true });
-    home.on('pointerdown', () => this.scene.start('Title'));
-    const mute = this.add.text(W - 44, 40, isMuted() ? '🔇' : '🔊', { fontSize: '24px' }).setOrigin(0.5).setInteractive({ useHandCursor: true });
-    mute.on('pointerdown', () => mute.setText(toggleMute() ? '🔇' : '🔊'));
-    if (voiceSupported) {
-      const mic = this.add.text(W - 140, 40, '🎤', { fontSize: '24px' }).setOrigin(0.5).setInteractive({ useHandCursor: true }).setAlpha(voiceOn() ? 1 : 0.4);
-      mic.on('pointerdown', () => { mic.setAlpha(toggleVoice() ? 1 : 0.4); sfx.bip(); });
-    }
+    // Pastilles nettes et contrastées : allumé = fond or, éteint = fond clair barré
+    const btn = (x, label, active, onTap) => {
+      const bg = this.add.circle(x, 40, 21, 0xffffff, 1).setInteractive({ useHandCursor: true });
+      const t = this.add.text(x, 41, label, { fontFamily: FONT, fontSize: '22px', color: '#172040' }).setOrigin(0.5);
+      const bar = this.add.rectangle(x, 40, 34, 4, 0xe0453a).setAngle(-45);
+      const paint = (on) => { bg.setFillStyle(on ? 0xf2b84b : 0xe9e4f2, 1); bar.setVisible(!on); };
+      paint(active);
+      bg.on('pointerdown', () => paint(onTap()));
+      return { bg, t, bar, paint };
+    };
+    btn(W - 36, '🔊', !isMuted(), () => !toggleMute());
+    const home = btn(W - 86, '⌂', true, () => { this.scene.start('Title'); return true; });
+    home.t.setFontSize(26).setY(38);
+    if (voiceSupported) btn(W - 136, '🎤', voiceOn(), () => { const on = toggleVoice(); sfx.bip(); return on; });
     this.voiceText = this.add.text(W / 2, 124, voiceOn() ? '🎤 j’écoute' : '', { fontFamily: FONT, fontSize: '17px', fontStyle: 'bold', color: '#f2b84b' }).setOrigin(0.5).setDepth(60);
     this.add.image(42, 80, 'cup').setScale(0.6);
     this.cupText = this.add.text(62, 80, '', { fontFamily: FONT, fontSize: '22px', fontStyle: 'bold', color: '#f2b84b' }).setOrigin(0, 0.5);
@@ -120,9 +134,10 @@ export class Game extends Phaser.Scene {
     this.input.addPointer(3);
     const pad = this.add.graphics();
     pad.fillStyle(0x0d1226, 0.55);
-    pad.fillRoundedRect(12, 790, W - 24, 156, 26);
+    const py = H - 170;
+    pad.fillRoundedRect(12, py, W - 24, 156, 26);
     if (!this.sys.game.device.input.touch) {
-      this.add.text(W / 2, 868, '← → marcher\n↑ ↓ escaliers et portes\nfonce dans un carton pour le lancer', { fontFamily: FONT, fontSize: '19px', color: '#c9cbe0', align: 'center', lineSpacing: 8 }).setOrigin(0.5);
+      this.add.text(W / 2, py + 78, '← → marcher\n↑ ↓ escaliers et portes\nfonce dans un carton pour le lancer', { fontFamily: FONT, fontSize: '19px', color: '#c9cbe0', align: 'center', lineSpacing: 8 }).setOrigin(0.5);
       return;
     }
     const mk = (x, y, label, key) => {
@@ -132,8 +147,8 @@ export class Game extends Phaser.Scene {
       const off = () => { this.touch[key] = false; c.setFillStyle(0xffffff, 0.12); };
       c.on('pointerdown', on); c.on('pointerup', off); c.on('pointerout', off);
     };
-    mk(80, 868, '◀', 'left'); mk(200, 868, '▶', 'right');
-    mk(452, 826, '▲', 'up'); mk(452, 908, '▼', 'down');
+    mk(80, py + 78, '◀', 'left'); mk(200, py + 78, '▶', 'right');
+    mk(452, py + 36, '▲', 'up'); mk(452, py + 118, '▼', 'down');
   }
 
   input4() {
@@ -177,7 +192,8 @@ export class Game extends Phaser.Scene {
 
   steerVoice() {
     const v = this.voice, p = this.player;
-    if (v.move && (p.x <= MIN_X + 1 || p.x >= MAX_X - 1)) v.move = 0;
+    // ne s'arrêter que si João avance DANS le mur : sinon « gauche » après « droite » restait sans effet
+    if ((v.move < 0 && p.x <= MIN_X + 1) || (v.move > 0 && p.x >= MAX_X - 1)) v.move = 0;
     if (!v.goal) return;
     const t = this.voiceTarget(v.goal);
     if (!t) { v.goal = null; v.move = 0; this.voiceText?.setText('🎤 rien par ici'); return; }
@@ -327,6 +343,12 @@ export class Game extends Phaser.Scene {
   // ---------- ennemis ----------
   updateEnemy(e, dt) {
     if (e.out) return;
+    // au niveau 1 le poursuivant dort au départ : le joueur découvre l'étage sans pression
+    if (e.sleep > 0) {
+      e.sleep -= dt;
+      if (e.sleep <= 0) e.zzz?.destroy();
+      return;
+    }
     e.t += dt;
     const def = e.def;
     if (e.state === 'stairs') {

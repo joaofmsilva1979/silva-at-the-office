@@ -14,7 +14,8 @@
   <link rel="icon" href="icons/icon-192.png" />
   <style>
     html, body { margin: 0; height: 100%; background: #172040; overflow: hidden; touch-action: none; -webkit-user-select: none; user-select: none; }
-    #game { width: 100vw; height: 100vh; height: 100dvh; }
+    /* la zone de jeu évite l'encoche et la barre d'accueil de l'iPhone une fois l'app installée */
+    #game { position: fixed; left: 0; right: 0; top: env(safe-area-inset-top, 0px); bottom: env(safe-area-inset-bottom, 0px); }
     #rotate { display: none; position: fixed; inset: 0; background: #172040; color: #fff6e6; font: bold 22px "Trebuchet MS", sans-serif; text-align: center; align-items: center; justify-content: center; flex-direction: column; gap: 16px; z-index: 10; }
     #rotate span { font-size: 56px; }
     @media (orientation: landscape) and (pointer: coarse) and (max-height: 600px) { #rotate { display: flex; } }
