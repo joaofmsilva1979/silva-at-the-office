@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { LEVELS, W, H, MIN_X, MAX_X } from '../levels.js';
 import { sfx, isMuted, toggleMute } from '../sfx.js';
+import { voiceSupported, voiceOn, toggleVoice, bindVoice } from '../voice.js';
 import { COL, FONT, makeTextures, drawBackground, drawBuilding, drawDoor } from '../draw.js';
 
 const WALK = 150;
@@ -69,6 +70,8 @@ export class Game extends Phaser.Scene {
     this.keys = this.input.keyboard.createCursorKeys();
     this.wasd = this.input.keyboard.addKeys('W,A,S,D');
     this.touch = { left: false, right: false, up: false, down: false };
+    this.voice = { move: 0, goal: null, pulse: null };
+    bindVoice((c) => this.onVoice(c), (t) => this.voiceText?.setText(t));
     this.buildHud();
     this.buildTouchPad();
 
@@ -93,6 +96,11 @@ export class Game extends Phaser.Scene {
     home.on('pointerdown', () => this.scene.start('Title'));
     const mute = this.add.text(W - 44, 40, isMuted() ? '🔇' : '🔊', { fontSize: '24px' }).setOrigin(0.5).setInteractive({ useHandCursor: true });
     mute.on('pointerdown', () => mute.setText(toggleMute() ? '🔇' : '🔊'));
+    if (voiceSupported) {
+      const mic = this.add.text(W - 140, 40, '🎤', { fontSize: '24px' }).setOrigin(0.5).setInteractive({ useHandCursor: true }).setAlpha(voiceOn() ? 1 : 0.4);
+      mic.on('pointerdown', () => { mic.setAlpha(toggleVoice() ? 1 : 0.4); sfx.bip(); });
+    }
+    this.voiceText = this.add.text(W / 2, 124, voiceOn() ? '🎤 j’écoute' : '', { fontFamily: FONT, fontSize: '17px', fontStyle: 'bold', color: '#f2b84b' }).setOrigin(0.5).setDepth(60);
     this.add.image(42, 80, 'cup').setScale(0.6);
     this.cupText = this.add.text(62, 80, '', { fontFamily: FONT, fontSize: '22px', fontStyle: 'bold', color: '#f2b84b' }).setOrigin(0, 0.5);
     this.hearts = [];
@@ -129,13 +137,53 @@ export class Game extends Phaser.Scene {
   }
 
   input4() {
-    const k = this.keys, w = this.wasd, t = this.touch;
+    const k = this.keys, w = this.wasd, t = this.touch, v = this.voice;
+    const pulse = v.pulse;
+    v.pulse = null;
     return {
-      left: k.left.isDown || w.A.isDown || t.left,
-      right: k.right.isDown || w.D.isDown || t.right,
-      up: k.up.isDown || w.W.isDown || t.up,
-      down: k.down.isDown || w.S.isDown || t.down,
+      left: k.left.isDown || w.A.isDown || t.left || v.move < 0,
+      right: k.right.isDown || w.D.isDown || t.right || v.move > 0,
+      up: k.up.isDown || w.W.isDown || t.up || pulse === 'up',
+      down: k.down.isDown || w.S.isDown || t.down || pulse === 'down',
     };
+  }
+
+  // ---------- voix ----------
+  // La voix a ~0,5 s de retard : « monte » et « descends » emmènent João jusqu'à l'escalier
+  // ou la porte la plus proche au lieu d'exiger d'être pile devant.
+  onVoice(cmd) {
+    const v = this.voice;
+    if (cmd === 'left' || cmd === 'right') { v.goal = null; v.move = cmd === 'left' ? -1 : 1; }
+    else if (cmd === 'stop') { v.goal = null; v.move = 0; }
+    else v.goal = cmd;
+  }
+
+  voiceTarget(goal) {
+    const p = this.player, L = this.L;
+    const opts = [];
+    const doorTo = (d) => L.doors.find((o) => o.id === d.to);
+    if (goal === 'up') {
+      L.stairs.filter((s) => s.from === p.floor).forEach((s) => opts.push({ x: s.bx, key: 'up' }));
+      L.doors.filter((d) => d.floor === p.floor && doorTo(d).floor > p.floor).forEach((d) => opts.push({ x: d.x, key: 'up' }));
+    } else if (goal === 'down') {
+      L.stairs.filter((s) => s.from + 1 === p.floor).forEach((s) => opts.push({ x: s.tx, key: 'down' }));
+      L.doors.filter((d) => d.floor === p.floor && doorTo(d).floor < p.floor).forEach((d) => opts.push({ x: d.x, key: 'down' }));
+    } else if (goal === 'door') {
+      L.doors.filter((d) => d.floor === p.floor).forEach((d) => opts.push({ x: d.x, key: doorTo(d).floor > p.floor ? 'up' : 'down' }));
+    }
+    opts.sort((a, b) => Math.abs(a.x - p.x) - Math.abs(b.x - p.x));
+    return opts[0] ?? null;
+  }
+
+  steerVoice() {
+    const v = this.voice, p = this.player;
+    if (v.move && (p.x <= MIN_X + 1 || p.x >= MAX_X - 1)) v.move = 0;
+    if (!v.goal) return;
+    const t = this.voiceTarget(v.goal);
+    if (!t) { v.goal = null; v.move = 0; this.voiceText?.setText('🎤 rien par ici'); return; }
+    const dx = t.x - p.x;
+    if (Math.abs(dx) < 8) { v.move = 0; v.pulse = t.key; v.goal = null; }
+    else v.move = Math.sign(dx);
   }
 
   // ---------- boucle ----------
@@ -154,6 +202,7 @@ export class Game extends Phaser.Scene {
   }
 
   updatePlayer(dt) {
+    if (this.player.state === 'walk') this.steerVoice();
     const p = this.player, L = this.L, inp = this.input4();
     if (p.state === 'stairs') {
       this.advanceStairs(p, dt, STAIR_TIME);

@@ -25,7 +25,8 @@ export class Title extends Phaser.Scene {
       this.tweens.add({ targets: c, y: 708, duration: 600, delay: i * 150, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
     }
 
-    const play = this.add.text(W / 2, 810, 'Touche l’écran pour jouer', { fontFamily: FONT, fontSize: '26px', fontStyle: 'bold', color: '#fff6e6' }).setOrigin(0.5);
+    this.add.text(W / 2, 852, '🎤 Envie de jouer à la voix ? Touche le micro en haut du jeu.', { fontFamily: FONT, fontSize: '15px', color: '#c9cbe0' }).setOrigin(0.5);
+    const play = this.add.text(W / 2, 800, 'Touche l’écran pour jouer', { fontFamily: FONT, fontSize: '26px', fontStyle: 'bold', color: '#fff6e6' }).setOrigin(0.5);
     this.tweens.add({ targets: play, alpha: 0.35, duration: 700, yoyo: true, repeat: -1 });
 
     const inst = this.add.text(W / 2, 900, 'Installer le jeu comme une app ↗', { fontFamily: FONT, fontSize: '19px', fontStyle: 'bold', color: '#f2b84b', backgroundColor: '#0d1226', padding: { x: 16, y: 10 } })
