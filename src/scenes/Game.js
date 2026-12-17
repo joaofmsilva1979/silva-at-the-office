@@ -19,7 +19,8 @@ export class Game extends Phaser.Scene {
     this.levelIndex = data.level ?? 0;
     this.lives = data.lives ?? 5;
     this.score = data.score ?? 0;
-    this.scoreAtStart = this.score;
+    this.scoreAtStart = data.scoreAtStart ?? this.score;
+    this.kept = data.kept ?? [];
   }
 
   create() {
@@ -39,6 +40,12 @@ export class Game extends Phaser.Scene {
       return { floor: f, x, cup, steam, taken: false };
     });
     this.taken = 0;
+    this.diff = { chaseSpeed: 70, patrolSpeed: 60, keepCups: false, tips: false, ...L.difficulty };
+    for (const i of this.kept) {
+      const c = this.cups[i];
+      c.taken = true; c.cup.destroy(); c.steam.destroy();
+      this.taken += 1;
+    }
 
     this.boxes = L.boxes.map((b) => ({
       floor: b.floor, x: b.x, vx: 0,
@@ -56,6 +63,8 @@ export class Game extends Phaser.Scene {
     this.walkClock = 0;
     this.invuln = 1500; // départ en douceur : quelques instants sans danger
     this.ended = false;
+    this.startedAt = this.time.now;
+    this.tipBox = null;
 
     this.keys = this.input.keyboard.createCursorKeys();
     this.wasd = this.input.keyboard.addKeys('W,A,S,D');
@@ -70,7 +79,8 @@ export class Game extends Phaser.Scene {
     const def = ENEMY[e.type];
     const y = this.L.floors[e.floor];
     const spr = this.add.image(e.x, y, def.tex).setOrigin(0.5, 1).setScale(def.scale);
-    return { ...e, def, y, dir: 1, state: 'walk', st: null, spr, t: Math.random() * 10, out: false };
+    const speed = def.brain === 'chase' ? this.diff.chaseSpeed : this.diff.patrolSpeed;
+    return { ...e, def, speed, y, dir: 1, state: 'walk', st: null, spr, t: Math.random() * 10, out: false };
   }
 
   // ---------- HUD ----------
@@ -139,6 +149,7 @@ export class Game extends Phaser.Scene {
     this.updateBoxes(dt);
     this.enemies.forEach((e) => this.updateEnemy(e, dt));
     if (!this.ended) this.checkPickups();
+    if (!this.ended && this.diff.tips) this.checkTips();
     if (!this.ended && this.invuln <= 0) this.checkHits();
   }
 
@@ -272,7 +283,7 @@ export class Game extends Phaser.Scene {
     if (e.state === 'stairs') {
       this.advanceStairs(e, dt, STAIR_TIME * 1.5);
     } else if (def.brain === 'patrol') {
-      e.x += e.dir * def.speed * dt;
+      e.x += e.dir * e.speed * dt;
       if (e.x > e.b) { e.x = e.b; e.dir = -1; }
       if (e.x < e.a) { e.x = e.a; e.dir = 1; }
     } else if (def.brain === 'chase' && !this.ended) {
@@ -287,7 +298,7 @@ export class Game extends Phaser.Scene {
         if (Math.abs(e.x - goal) < 4) { this.enterStairs(e, s, up); return; }
       }
       const dx = goal - e.x;
-      if (Math.abs(dx) > 2) { e.dir = Math.sign(dx); e.x += e.dir * Math.min(Math.abs(dx), def.speed * dt); }
+      if (Math.abs(dx) > 2) { e.dir = Math.sign(dx); e.x += e.dir * Math.min(Math.abs(dx), e.speed * dt); }
     }
     const bob = def.float ? Math.sin(e.t * 5) * 6 - 18 : Math.sin(e.t * 18) * 1.2;
     e.spr.setPosition(e.x, e.y + bob + (def.float ? 0 : 4));
@@ -295,6 +306,34 @@ export class Game extends Phaser.Scene {
       e.spr.setScale(def.scale * (1 + Math.sin(e.t * 14) * 0.03), def.scale * (1 - Math.sin(e.t * 14) * 0.04));
       e.spr.setAngle(e.dir * 6);
     } else e.spr.setFlipX(e.dir < 0);
+  }
+
+  // ---------- conseils (niveaux d'apprentissage) ----------
+  // Chaque conseil n'apparaît qu'une fois par partie (registry survit aux redémarrages de scène).
+  tip(key, text) {
+    const seen = this.registry.get('tips') ?? {};
+    if (seen[key] || this.tipBox) return;
+    seen[key] = true;
+    this.registry.set('tips', seen);
+    const t = this.add.text(W / 2, 150, text, {
+      fontFamily: FONT, fontSize: '21px', fontStyle: 'bold', color: '#172040', backgroundColor: '#f2b84b',
+      padding: { x: 16, y: 10 }, align: 'center', wordWrap: { width: W - 80 },
+    }).setOrigin(0.5).setDepth(90).setAlpha(0);
+    this.tipBox = t;
+    sfx.bip();
+    this.tweens.add({ targets: t, alpha: 1, y: 160, duration: 220 });
+    this.time.delayedCall(2600, () => this.tweens.add({ targets: t, alpha: 0, duration: 300, onComplete: () => { t.destroy(); this.tipBox = null; } }));
+  }
+
+  checkTips() {
+    const p = this.player, L = this.L;
+    if (p.state !== 'walk') return;
+    if (this.time.now - this.startedAt < 900) return;
+    this.tip('start', 'Ramasse les 8 cafés ☕');
+    if (L.stairs.some((s) => s.from === p.floor && Math.abs(p.x - s.bx) < 70)) this.tip('up', 'Au pied de l’escalier : ▲ pour monter');
+    else if (L.stairs.some((s) => s.from + 1 === p.floor && Math.abs(p.x - s.tx) < 70)) this.tip('down', 'En haut de l’escalier : ▼ pour descendre');
+    else if (L.doors.some((d) => d.floor === p.floor && Math.abs(p.x - d.x) < 60)) this.tip('door', 'Devant une porte : ▲ ou ▼ pour la traverser');
+    else if (this.boxes.some((b) => !b.vx && b.floor === p.floor && Math.abs(p.x - b.x) < 130)) this.tip('box', 'Fonce dans le carton : il file et assomme les ennuis !');
   }
 
   // ---------- règles ----------
@@ -331,11 +370,14 @@ export class Game extends Phaser.Scene {
     p.spr.setTexture('joao_triste').setFlipX(false).setAlpha(1);
     sfx.hit();
     this.tweens.add({ targets: p.spr, y: p.spr.y - 30, duration: 220, yoyo: true, ease: 'Quad.out' });
+    if (this.diff.keepCups && this.lives > 1) this.tip('kept', 'Pas grave ! Tes cafés restent gagnés.');
     const lives = this.lives - 1;
     this.time.delayedCall(1500, () => {
       if (lives > 0) {
         this.cameras.main.fadeOut(300, 23, 32, 64);
-        this.time.delayedCall(320, () => this.scene.restart({ level: this.levelIndex, lives, score: this.scoreAtStart }));
+        const kept = this.diff.keepCups ? this.cups.map((c, i) => (c.taken ? i : -1)).filter((i) => i >= 0) : [];
+        const score = this.diff.keepCups ? this.scoreAtStart + kept.length * 100 : this.scoreAtStart;
+        this.time.delayedCall(320, () => this.scene.restart({ level: this.levelIndex, lives, score, kept, scoreAtStart: this.scoreAtStart }));
       } else {
         this.lives = 0;
         this.refreshHud();

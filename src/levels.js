@@ -6,6 +6,9 @@ export const LEVELS = [
   {
     num: 1,
     name: 'Premier café',
+    // Niveau d'apprentissage : ennemi lent, tasses gardées après une chute, conseils à l'écran.
+    // Si on perd dès la première minute, on abandonne : la difficulté monte ensuite niveau par niveau (GDD §4).
+    difficulty: { chaseSpeed: 48, patrolSpeed: 50, keepCups: true, tips: true },
     floors: [740, 520, 300],
     start: { floor: 0, x: 60 },
     // un escalier relie l'étage `from` (pied en bx) à l'étage from+1 (haut en tx)
