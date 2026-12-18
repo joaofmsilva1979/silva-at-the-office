@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { LEVELS, W, H, OY, Z, SAFE, MIN_X, MAX_X } from '../levels.js';
 import { sfx, isMuted, toggleMute } from '../sfx.js';
+import { saveWin } from '../progress.js';
 import { voiceSupported, voiceOn, toggleVoice, bindVoice } from '../voice.js';
 import { COL, FONT, makeTextures, drawBackground, drawBuilding, drawDoor, drawIcon } from '../draw.js';
 
@@ -131,7 +132,7 @@ export class Game extends Phaser.Scene {
       this.add.zone(x, 44, 58, 58).setInteractive({ useHandCursor: true }).on('pointerdown', () => paint(onTap()));
     };
     btn(W - 48, 'sound', isMuted(), () => toggleMute());
-    btn(W - 114, 'home', false, () => { this.scene.start('Title'); return false; });
+    btn(W - 114, 'home', false, () => { this.scene.start('Levels'); return false; });
     this.voiceText = this.add.text(W / 2, 146, voiceOn() ? 'j’écoute…' : '', { fontFamily: FONT, fontSize: '17px', fontStyle: 'bold', color: '#f2b84b' }).setOrigin(0.5).setDepth(60);
     this.add.image(44, 100, 'cup').setScale(0.7);
     this.cupText = this.add.text(68, 100, '', { fontFamily: FONT, fontSize: '23px', fontStyle: 'bold', color: '#f2b84b' }).setOrigin(0, 0.5);
@@ -568,6 +569,7 @@ export class Game extends Phaser.Scene {
 
   win() {
     this.ended = true;
+    saveWin(this.levelIndex, this.score, LEVELS.length);
     const p = this.player;
     p.spr.setTexture('joao_cafe').setFlipX(false).setAlpha(1);
     sfx.win();

@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { unlockAudio, sfx } from '../sfx.js';
 import { FONT, makeTextures, drawBackground } from '../draw.js';
 import { W, H, Z, OY } from '../levels.js';
+import { loadProgress } from '../progress.js';
 
 export class Title extends Phaser.Scene {
   constructor() { super('Title'); }
@@ -40,7 +41,8 @@ export class Title extends Phaser.Scene {
       unlockAudio(); // iOS n'autorise le son qu'après un geste de l'utilisateur
       sfx.start();
       this.cameras.main.fadeOut(300, 23, 32, 64);
-      this.time.delayedCall(320, () => this.scene.start('Game', { level: 0, lives: 5, score: 0 }));
+      // premier lancement : directement dans le jeu ; ensuite : choix du niveau
+      this.time.delayedCall(320, () => (loadProgress().unlocked > 0 ? this.scene.start('Levels') : this.scene.start('Game', { level: 0, lives: 5, score: 0 })));
     };
     this.input.on('pointerdown', go);
     this.input.keyboard.once('keydown-ENTER', go);
