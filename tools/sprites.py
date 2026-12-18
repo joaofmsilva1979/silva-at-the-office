@@ -85,3 +85,16 @@ for key, rel in ENNEMIS.items():
     for idx, label in ((0, "face"), (len(g) - 1, "profil")):
         x0, x1 = g[idx]
         save(scale_h(trim(sheet.crop((x0, 0, x1, sheet.height))), 200), f"{key}_{label}")
+
+# Famille : planche 8 vues (fond transparent, souvent sur 2 rangées). On exporte chaque vue, puis on garde celles utiles.
+def views(sheet):
+    rows = panels(sheet.transpose(Image.Transpose.TRANSPOSE), min_gap=15, min_w=120)
+    out = []
+    for y0, y1 in rows:
+        band = sheet.crop((0, y0, sheet.width, y1))
+        out += [trim(band.crop((x0, 0, x1, band.height))) for x0, x1 in panels(band, min_gap=15, min_w=60)]
+    return out
+
+eug = next((GD / "eugenie").glob("*.png"))
+# seule la vue de face sert (Eugénie à la fenêtre) : on ne publie que celle-là
+save(scale_h(views(Image.open(eug).convert("RGBA"))[0], H_PERSO), "eugenie_0")

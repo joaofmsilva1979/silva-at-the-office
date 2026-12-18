@@ -100,4 +100,35 @@ export const LEVELS = [
       { type: 'gobetout', floor: 1, x: 150, a: 140, b: 270 },
     ],
   },
+  {
+    num: 3,
+    name: 'Le double espresso',
+    // Deux nouveautés présentées une à une : Ding-Ding (étage du bas), puis Eugénie (milieu), puis tout ensemble (haut).
+    difficulty: { chaseSpeed: 56, patrolSpeed: 54, keepCups: true, tips: false },
+    floors: [740, 520, 300],
+    start: { floor: 0, x: 60 },
+    stairs: [
+      { from: 0, bx: 150, tx: 70 },
+      { from: 1, bx: 330, tx: 470 },
+    ],
+    doors: [
+      { id: 'A', floor: 0, x: 430, to: 'B' },
+      { id: 'B', floor: 2, x: 120, to: 'A' },
+    ],
+    traps: [{ floor: 0, x: 370 }],
+    cups: [
+      [0, 230], [0, 480],
+      [1, 180], [1, 250], [1, 420],
+      [2, 200], [2, 300], [2, 470],
+    ],
+    boxes: [{ floor: 2, x: 380 }],
+    // Eugénie apparaît à cette fenêtre quand João arrive à l'étage
+    ally: { floor: 1, x: 215 },
+    enemies: [
+      // il imite João et s'arrête au bout (b) : le café 480 n'est atteignable qu'en le piégeant
+      { type: 'dingding', floor: 0, x: 330, a: 270, b: 482 },
+      // dort tant que João n'a pas atteint l'étage du haut
+      { type: 'pourriel', floor: 2, x: 260, waitFloor: 2 },
+    ],
+  },
 ];

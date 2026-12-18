@@ -91,5 +91,8 @@ export const sfx = {
   start() { [392, 523, 659].forEach((f, i) => tone({ f, dur: 0.1, type: 'square', vol: 0.15, at: i * 0.08 })); },
   trapOpen() { tone({ f: 520, to: 180, dur: 0.18, type: 'square', vol: 0.18 }); noise({ dur: 0.08, from: 3000, to: 800, vol: 0.2 }); },
   trapped() { [660, 520, 390].forEach((f, i) => tone({ f, dur: 0.12, type: 'triangle', vol: 0.22, at: i * 0.09 })); },
+  ding() { [1568, 2093].forEach((f, i) => tone({ f, dur: 0.09, type: 'sine', vol: 0.14, at: i * 0.07 })); },
+  toss() { noise({ dur: 0.3, from: 600, to: 2400, vol: 0.12 }); },
+  espresso() { [523, 659, 784, 1047, 1319].forEach((f, i) => tone({ f, dur: 0.09, type: 'square', vol: 0.16, at: i * 0.06 })); },
   bip() { tone({ f: 880, dur: 0.05, type: 'square', vol: 0.1 }); },
 };

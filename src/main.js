@@ -19,7 +19,7 @@ class Boot extends Phaser.Scene {
     this.load.on('progress', (v) => bar.setSize(300 * v, 8));
     const s = (k) => this.load.image(k, `sprites/${k}.png`);
     for (let i = 1; i <= 6; i++) s(`joao_marche_${i}`);
-    ['joao_cafe', 'joao_triste', 'joao_eureka', 'joao_neutre', 'pourriel_face', 'gobetout_profil'].forEach(s);
+    ['joao_cafe', 'joao_triste', 'joao_eureka', 'joao_neutre', 'pourriel_face', 'gobetout_profil', 'dingding_face', 'eugenie_0'].forEach(s);
   }
   create() { this.scene.start('Title'); }
 }
