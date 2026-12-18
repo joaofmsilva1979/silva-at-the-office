@@ -101,6 +101,11 @@ export const LEVELS = [
       // sa ronde passe au-dessus de la trappe 2 : c'est là qu'on apprend à le piéger
       { type: 'gobetout', floor: 1, x: 150, a: 140, b: 270 },
     ],
+    // la famille fait coucou (aucun effet de jeu) : on fait connaissance
+    family: [
+      { who: 'eugenie', kind: 'window', floor: 1, x: 110, say: 'Bonne journée, chéri !' },
+      { who: 'charlie', kind: 'floor', floor: 2, x: 250, say: 'Allez papa !' },
+    ],
   },
   {
     num: 3,
@@ -125,8 +130,11 @@ export const LEVELS = [
       [2, 200], [2, 300], [2, 470],
     ],
     boxes: [{ floor: 2, x: 380 }],
-    // Eugénie apparaît à cette fenêtre quand João arrive à l'étage
-    ally: { floor: 1, x: 215 },
+    family: [
+      { who: 'charlie', kind: 'floor', floor: 0, x: 140, delay: 1200, stay: 4200, say: 'Papa, Ding-Ding te copie ! Ouvre la trappe et recule.' },
+      // Eugénie apparaît à cette fenêtre quand João arrive à l'étage
+      { who: 'eugenie', kind: 'window', floor: 1, x: 215, say: 'Pour toi !', gift: 'espresso' },
+    ],
     enemies: [
       // il imite João et s'arrête au bout (b) : le café 480 n'est atteignable qu'en le piégeant
       { type: 'dingding', floor: 0, x: 330, a: 270, b: 482 },
@@ -154,6 +162,15 @@ export const LEVELS = [
       { id: 'B', floor: 1, x: 400, to: 'A' },
     ],
     traps: [{ floor: 1, x: 190 }],
+    // passage secret ouvert par Charlie : du haut directement en bas
+    secretDoors: [
+      { id: 'C', floor: 3, x: 225, to: 'D' },
+      { id: 'D', floor: 0, x: 480, to: 'C' },
+    ],
+    family: [
+      { who: 'charlie', kind: 'floor', floor: 3, x: 270, delay: 800, say: 'Papa ! Un passage secret !', gift: 'secret' },
+      { who: 'eugenie', kind: 'window', floor: 2, x: 420, say: 'Courage, chéri !', gift: 'espresso' },
+    ],
     cups: [
       [3, 300], [3, 160],
       [2, 170], [2, 400], [2, 470],

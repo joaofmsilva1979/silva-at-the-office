@@ -3,6 +3,9 @@ let ctx = null;
 let master = null;
 let muted = localStorage.getItem('jj-muted') === '1';
 
+// iPhone : sans « playback », le bouton silencieux coupe tout le son Web Audio (iOS 17+)
+try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* navigateur sans cette API */ }
+
 export function unlockAudio() {
   if (!ctx) {
     ctx = new (window.AudioContext || window.webkitAudioContext)();
@@ -10,8 +13,12 @@ export function unlockAudio() {
     master.gain.value = muted ? 0 : 0.5;
     master.connect(ctx.destination);
   }
-  if (ctx.state === 'suspended') ctx.resume();
+  if (ctx.state !== 'running') ctx.resume();
 }
+
+// iOS met le son en pause (« interrupted ») après un appel, l'écran verrouillé ou l'app en arrière-plan :
+// chaque toucher le relance.
+['pointerdown', 'touchend', 'keydown'].forEach((ev) => window.addEventListener(ev, unlockAudio, { passive: true }));
 
 export function isMuted() { return muted; }
 export function toggleMute() {

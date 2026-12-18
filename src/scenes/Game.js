@@ -77,9 +77,10 @@ export class Game extends Phaser.Scene {
     this.enemies = L.enemies.map((e) => this.spawnEnemy(e));
     this.power = 0;
     this.espresso = null;
-    this.ally = L.ally ? { ...L.ally, shown: false } : null;
-    if (this.ally) this.drawWindow();
+    L.doors = [...L.doors]; // les passages secrets s'y ajoutent sans toucher au plan d'origine
+    this.family = (L.family ?? []).map((f) => ({ ...f, shown: false }));
     this.halo = this.add.graphics();
+    this.family.forEach((a) => (a.kind === 'window' ? this.drawWindow(a) : this.placeVisitor(a)));
 
     this.player = {
       floor: L.start.floor, x: L.start.x, y: L.floors[L.start.floor], dir: 1,
@@ -263,10 +264,10 @@ export class Game extends Phaser.Scene {
     this.updateBoxes(dt);
     this.enemies.forEach((e) => this.updateEnemy(e, dt));
     if (!this.ended) this.checkPickups();
-    if (!this.ended) this.updateAlly();
+    if (!this.ended) this.updateFamily();
     this.updatePower(dtMs / 1000);
     this.updateTraps(dt);
-    if (!this.ended && (this.diff.tips || this.traps.length || this.ally || this.enemies.some((e) => e.def.brain === 'rush'))) this.checkTips();
+    if (!this.ended && (this.diff.tips || this.traps.length || this.family.length || this.enemies.some((e) => e.def.brain === 'rush'))) this.checkTips();
     if (!this.ended && this.invuln <= 0) this.checkHits();
   }
 
@@ -552,9 +553,11 @@ export class Game extends Phaser.Scene {
   }
 
   // ---------- Eugénie et le double espresso ----------
-  drawWindow() {
-    const a = this.ally, L = this.L;
-    const fy = L.floors[a.floor], g = fy - L.floors[a.floor + 1];
+  // Eugénie (fenêtre) et Charlie (sur le palier) : apparitions, puis un cadeau (espresso, passage secret)
+  drawWindow(a) {
+    const L = this.L;
+    const fy = L.floors[a.floor];
+    const g = a.floor < L.floors.length - 1 ? fy - L.floors[a.floor + 1] : L.floors[a.floor - 1] - fy;
     const w = 96, h = Math.round(g * 0.42), top = Math.round(fy - g * 0.2 - h);
     a.win = { top, h, w };
     const fr = this.add.graphics();
@@ -565,28 +568,63 @@ export class Game extends Phaser.Scene {
     m.fillStyle(0xffffff); m.fillRect(a.x - w / 2 + 3, top + 3, w - 6, h - 5);
     const imgH = h * 1.35;
     a.restY = top + 8 + imgH;
-    a.img = this.add.image(a.x, a.restY + h, 'eugenie_0').setOrigin(0.5, 1).setScale(imgH / 240);
+    a.img = this.add.image(a.x, a.restY + h, `${a.who}_0`).setOrigin(0.5, 1).setScale(imgH / 240);
     a.img.setMask(m.createGeometryMask());
+    a.headY = top;
   }
 
-  updateAlly() {
-    const a = this.ally, p = this.player;
-    if (!a || a.shown || p.state !== 'walk' || p.floor !== a.floor) return;
-    a.shown = true;
-    this.tweens.add({ targets: a.img, y: a.restY, duration: 380, ease: 'Back.out' });
-    const bubble = this.add.text(a.x, a.win.top - 22, 'Pour toi !', {
-      fontFamily: FONT, fontSize: '18px', fontStyle: 'bold', color: '#3a1f2b', backgroundColor: '#fff6e6', padding: { x: 10, y: 5 },
-    }).setOrigin(0.5).setDepth(40).setAlpha(0);
-    this.tweens.add({ targets: bubble, alpha: 1, delay: 300, duration: 200 });
-    this.tweens.add({ targets: a.img, angle: 6, delay: 400, duration: 160, yoyo: true, repeat: 1 });
-    this.time.delayedCall(900, () => this.throwEspresso());
-    this.time.delayedCall(2400, () => {
-      this.tweens.add({ targets: bubble, alpha: 0, duration: 250, onComplete: () => bubble.destroy() });
-      this.tweens.add({ targets: a.img, y: a.restY + a.win.h, duration: 350, ease: 'Quad.in' });
-    });
+  placeVisitor(a) {
+    const y = this.L.floors[a.floor];
+    a.scale = this.joaoScale * (a.who === 'charlie' ? 0.8 : 0.95);
+    a.img = this.add.image(a.x, y + 4, `${a.who}_0`).setOrigin(0.5, 1).setScale(0).setDepth(3);
+    a.headY = y - 240 * a.scale;
   }
 
-  throwEspresso() {
+  updateFamily() {
+    const p = this.player;
+    if (p.state !== 'walk') return;
+    for (const a of this.family) {
+      if (a.shown || p.floor !== (a.trigger ?? a.floor)) continue;
+      if (a.near != null && Math.abs(p.x - a.near) > 90) continue;
+      if (this.time.now - this.startedAt < (a.delay ?? 0)) continue;
+      a.shown = true;
+      if (a.win) this.tweens.add({ targets: a.img, y: a.restY, duration: 380, ease: 'Back.out' });
+      else this.tweens.add({ targets: a.img, scale: a.scale, duration: 380, ease: 'Back.out' });
+      sfx.bip();
+      const bubble = this.add.text(a.x, a.headY - 22, a.say, {
+        fontFamily: FONT, fontSize: '18px', fontStyle: 'bold', color: '#3a1f2b', backgroundColor: '#fff6e6',
+        padding: { x: 10, y: 5 }, align: 'center', wordWrap: { width: 230 },
+      }).setOrigin(0.5, 1).setDepth(40).setAlpha(0);
+      bubble.x = Phaser.Math.Clamp(a.x, MIN_X + bubble.width / 2 - 20, MAX_X - bubble.width / 2 + 20);
+      this.tweens.add({ targets: bubble, alpha: 1, delay: 300, duration: 200 });
+      this.tweens.add({ targets: a.img, angle: 6, delay: 400, duration: 160, yoyo: true, repeat: 1 });
+      if (a.gift === 'espresso') this.time.delayedCall(900, () => this.throwEspresso(a));
+      if (a.gift === 'secret') this.time.delayedCall(700, () => this.revealSecret());
+      const stay = a.stay ?? 2600;
+      this.time.delayedCall(stay, () => {
+        this.tweens.add({ targets: bubble, alpha: 0, duration: 250, onComplete: () => bubble.destroy() });
+        if (a.win) this.tweens.add({ targets: a.img, y: a.restY + a.win.h, duration: 350, ease: 'Quad.in' });
+        else this.tweens.add({ targets: a.img, scale: 0, alpha: 0, duration: 300, ease: 'Quad.in' });
+      });
+    }
+  }
+
+  revealSecret() {
+    for (const d of this.L.secretDoors ?? []) {
+      if (this.L.doors.includes(d)) continue;
+      this.L.doors.push(d);
+      const y = this.L.floors[d.floor];
+      drawDoor(this, d, y);
+      for (let i = 0; i < 8; i++) {
+        const c = this.add.circle(d.x, y - 46, 5, COL.gold).setDepth(30);
+        const ang = (i / 8) * Math.PI * 2;
+        this.tweens.add({ targets: c, x: d.x + Math.cos(ang) * 60, y: y - 46 + Math.sin(ang) * 60, alpha: 0, duration: 700, onComplete: () => c.destroy() });
+      }
+    }
+    sfx.door();
+  }
+
+  throwEspresso(a) {
     if (!this.textures.exists('espresso')) {
       const g = this.make.graphics({ add: false });
       g.fillStyle(0xf2b84b, 0.55); g.fillCircle(40, 40, 40);
@@ -597,13 +635,13 @@ export class Game extends Phaser.Scene {
       g.generateTexture('espresso', 80, 80);
       g.destroy();
     }
-    const a = this.ally, p = this.player, fy = this.L.floors[a.floor];
+    const p = this.player, fy = this.L.floors[a.floor];
     // devant João, ou de l'autre côté s'il a le dos au mur : il doit faire quelques pas pour le prendre
     const from = p.floor === a.floor ? p.x : a.x;
     let tx = from + 100 * (p.dir || 1);
     if (tx < MIN_X + 20 || tx > MAX_X - 20) tx = from - 100 * (p.dir || 1);
     tx = Phaser.Math.Clamp(tx, MIN_X + 20, MAX_X - 20);
-    const x0 = a.x, y0 = a.win.top + 20, y1 = fy - 24;
+    const x0 = a.x, y0 = a.headY + 20, y1 = fy - 24;
     const img = this.add.image(x0, y0, 'espresso').setScale(0.5).setDepth(30);
     const es = { floor: a.floor, x: tx, img, ready: false };
     this.espresso = es;

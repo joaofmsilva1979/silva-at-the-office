@@ -175,7 +175,8 @@ function drawStair(g, x0, y0, x1, y1) {
 }
 
 export function drawDoor(scene, d, y) {
-  const c = d.id === 'A' || d.id === 'C' ? COL.door : COL.doorB;
+  // chaque paire a sa couleur : A-B violet/vert d'eau, passage secret C-D vert sapin
+  const c = d.id === 'C' || d.id === 'D' ? 0x3f8f5a : d.id === 'A' ? COL.door : COL.doorB;
   const g = scene.add.graphics();
   g.fillStyle(c);
   g.lineStyle(4, COL.ink);

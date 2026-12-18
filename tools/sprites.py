@@ -98,3 +98,6 @@ def views(sheet):
 eug = next((GD / "eugenie").glob("*.png"))
 # seule la vue de face sert (Eugénie à la fenêtre) : on ne publie que celle-là
 save(scale_h(views(Image.open(eug).convert("RGBA"))[0], H_PERSO), "eugenie_0")
+
+ch = next((GD / "charlie").glob("*.png"))
+save(scale_h(views(Image.open(ch).convert("RGBA"))[0], H_PERSO), "charlie_0")
