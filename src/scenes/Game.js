@@ -15,6 +15,7 @@ const ENEMY = {
   pourriel: { tex: 'pourriel_face', scale: 0.34, speed: 62, brain: 'chase', float: true },
   gobetout: { tex: 'gobetout_profil', scale: 0.36, speed: 58, brain: 'patrol' },
   dingding: { tex: 'dingding_face', scale: 0.3, speed: 120, brain: 'mimic' },
+  bourrage: { tex: 'bourrage_profil', scale: 0.42, speed: 85, brain: 'rush' },
 };
 
 export class Game extends Phaser.Scene {
@@ -35,16 +36,18 @@ export class Game extends Phaser.Scene {
     this.topY = TOP_Y + SAFE.top;
     this.padTop = H - PAD_H - SAFE.bottom;
     const bottom = this.padTop - 34;
-    const baseGap = base.floors[0] - base.floors[1];
-    const gap = Math.min(330, (bottom - this.topY) / base.floors.length);
-    this.k = gap / baseGap;
-    this.sk = Phaser.Math.Clamp(this.k, 0.9, 1.25);
+    const F0 = base.floors, n = F0.length;
+    const gaps = F0.slice(1).map((y, i) => F0[i] - y);
+    // hauteur totale du plan : étages + la pièce du dernier étage (même hauteur que celle d'en dessous)
+    const span = F0[0] - F0[n - 1] + gaps[n - 2];
+    this.k = Math.min((bottom - this.topY) / span, 330 / Math.max(...gaps));
+    this.sk = Phaser.Math.Clamp(this.k, 0.8, 1.25);
     this.joaoScale = JOAO_SCALE * this.sk;
     this.L = { ...base, floors: base.floors.map((y) => Math.round(bottom - (base.floors[0] - y) * this.k)) };
     const L = this.L;
     this.cameras.main.setZoom(Z).centerOn(W / 2, H / 2);
     makeTextures(this);
-    drawBackground(this, false);
+    drawBackground(this, false, L.time);
     drawBuilding(this, L);
     L.doors.forEach((d) => drawDoor(this, d, L.floors[d.floor]));
 
@@ -109,14 +112,14 @@ export class Game extends Phaser.Scene {
     const y = this.L.floors[e.floor];
     const scale = def.scale * this.sk;
     const spr = this.add.image(e.x, y, def.tex).setOrigin(0.5, 1).setScale(scale);
-    const speed = def.brain === 'chase' ? this.diff.chaseSpeed : def.brain === 'mimic' ? def.speed : this.diff.patrolSpeed;
+    const speed = def.brain === 'chase' ? this.diff.chaseSpeed : def.brain === 'patrol' ? this.diff.patrolSpeed : def.speed;
     const sleep = def.brain === 'chase' ? (this.diff.wakeAfter ?? 0) / 1000 : 0;
     let zzz = null;
     if (sleep > 0 || e.waitFloor != null) {
       zzz = this.add.text(e.x + 30, y - 95, 'z z z', { fontFamily: FONT, fontSize: '20px', fontStyle: 'bold', color: '#c9cbe0' }).setOrigin(0.5).setDepth(20);
       this.tweens.add({ targets: zzz, y: y - 110, alpha: 0.4, duration: 700, yoyo: true, repeat: -1 });
     }
-    return { ...e, def, speed, y, dir: 1, state: 'walk', st: null, spr, t: Math.random() * 10, out: false, sleep, zzz, scale };
+    return { ...e, home: e.x, def, speed, y, dir: 1, state: 'walk', st: null, spr, t: Math.random() * 10, out: false, sleep, zzz, scale };
   }
 
   // ---------- HUD ----------
@@ -263,7 +266,7 @@ export class Game extends Phaser.Scene {
     if (!this.ended) this.updateAlly();
     this.updatePower(dtMs / 1000);
     this.updateTraps(dt);
-    if (!this.ended && (this.diff.tips || this.traps.length || this.ally)) this.checkTips();
+    if (!this.ended && (this.diff.tips || this.traps.length || this.ally || this.enemies.some((e) => e.def.brain === 'rush'))) this.checkTips();
     if (!this.ended && this.invuln <= 0) this.checkHits();
   }
 
@@ -433,6 +436,20 @@ export class Game extends Phaser.Scene {
         if (nx !== e.x) { e.dir = v; e.x = nx; e.moving = true; }
       }
       if (e.moving && !was && this.time.now - (e.dingAt ?? 0) > 500) { sfx.ding(); e.dingAt = this.time.now; }
+    } else if (def.brain === 'rush') {
+      // Bourrage fonce sur João à son étage ; ailleurs, il rentre lentement à sa place
+      const p = this.player;
+      const hunting = !this.ended && p.state === 'walk' && p.floor === e.floor;
+      if (hunting && !e.hunting) sfx.copier();
+      if (!hunting && e.hunting) this.puff(e);
+      e.hunting = hunting;
+      const goal = hunting ? p.x : e.home;
+      const sp = hunting ? e.speed : 30;
+      const dx = goal - e.x;
+      if (Math.abs(dx) > 2) {
+        e.dir = Math.sign(dx); e.x += e.dir * Math.min(Math.abs(dx), sp * dt);
+        if (hunting) { e.paper = (e.paper ?? 0) - dt; if (e.paper <= 0) { e.paper = 0.12; this.paperSheet(e); } }
+      }
     } else if (def.brain === 'chase' && !this.ended) {
       const p = this.player;
       const target = p.state === 'stairs' ? p.st.toFloor : p.floor;
@@ -457,6 +474,23 @@ export class Game extends Phaser.Scene {
       e.spr.setScale(e.scale * (1 + Math.sin(e.t * 14) * 0.03), e.scale * (1 - Math.sin(e.t * 14) * 0.04));
       e.spr.setAngle(e.dir * 6);
     } else e.spr.setFlipX(e.dir < 0);
+  }
+
+  // feuilles qui volent derrière Bourrage (décor)
+  paperSheet(e) {
+    const r = this.add.rectangle(e.x - e.dir * 30, e.y - 40 * this.sk, 12, 15, 0xfff6e6).setStrokeStyle(2, COL.ink).setDepth(4);
+    this.tweens.add({
+      targets: r, x: r.x - e.dir * Phaser.Math.Between(30, 70), y: e.y - 4, angle: Phaser.Math.Between(-200, 200), alpha: 0,
+      duration: 700, onComplete: () => r.destroy(),
+    });
+  }
+
+  // il freine et fume quand João lui échappe
+  puff(e) {
+    for (let i = 0; i < 4; i++) {
+      const c = this.add.circle(e.x + Phaser.Math.Between(-20, 20), e.y - 70 * this.sk, 10, 0xc9cbe0, 0.8).setDepth(4);
+      this.tweens.add({ targets: c, y: c.y - 60, scale: 2.2, alpha: 0, delay: i * 120, duration: 800, onComplete: () => c.destroy() });
+    }
   }
 
   // ---------- trappes ----------
@@ -631,6 +665,7 @@ export class Game extends Phaser.Scene {
     const p = this.player, L = this.L;
     if (p.state !== 'walk') return;
     if (this.time.now - this.startedAt < 900) return;
+    if (this.enemies.some((e) => e.def.brain === 'rush' && !e.out && e.floor === p.floor)) this.tip('rush', 'Bourrage fonce sur toi, mais ne prend jamais l’escalier : change d’étage !');
     if (this.enemies.some((e) => e.def.brain === 'mimic' && !e.out)) this.tip('ding', 'Ding-Ding copie tes pas : quand tu avances, il avance !');
     if (this.traps.some((t) => t.floor === p.floor && Math.abs(p.x - t.x) < 90)) this.tip('trap', 'Ouvre la trappe (▼) devant un ennui : il tombe dedans et tu passes par-dessus !');
     if (!this.diff.tips) return;

@@ -41,6 +41,7 @@ export const LEVELS = [
   {
     num: 1,
     name: 'Premier café',
+    time: 'dawn',
     // Niveau d'apprentissage : ennemi lent, tasses gardées après une chute, conseils à l'écran.
     // Si on perd dès la première minute, on abandonne : la difficulté monte ensuite niveau par niveau (GDD §4).
     difficulty: { chaseSpeed: 48, patrolSpeed: 50, keepCups: true, tips: true, wakeAfter: 3000 },
@@ -70,6 +71,7 @@ export const LEVELS = [
   {
     num: 2,
     name: 'La trappe',
+    time: 'morning',
     // Une seule nouveauté : la trappe piège (GDD §5). Un cran plus rapide que le niveau 1.
     difficulty: { chaseSpeed: 52, patrolSpeed: 52, keepCups: true, tips: false, wakeAfter: 2000 },
     floors: [740, 520, 300],
@@ -103,6 +105,7 @@ export const LEVELS = [
   {
     num: 3,
     name: 'Le double espresso',
+    time: 'afternoon',
     // Deux nouveautés présentées une à une : Ding-Ding (étage du bas), puis Eugénie (milieu), puis tout ensemble (haut).
     difficulty: { chaseSpeed: 56, patrolSpeed: 54, keepCups: true, tips: false },
     floors: [740, 520, 300],
@@ -129,6 +132,40 @@ export const LEVELS = [
       { type: 'dingding', floor: 0, x: 330, a: 270, b: 482 },
       // dort tant que João n'a pas atteint l'étage du haut
       { type: 'pourriel', floor: 2, x: 260, waitFloor: 2 },
+    ],
+  },
+  {
+    num: 4,
+    name: 'Heure de pointe',
+    time: 'evening',
+    // Nouveauté : Bourrage. 4 étages inégaux, départ en haut à droite, on descend l'immeuble.
+    // Premier niveau sans cafés gardés après une chute.
+    difficulty: { chaseSpeed: 60, patrolSpeed: 54, keepCups: false, tips: false },
+    floors: [740, 560, 410, 230], // l'étage 1 (Bourrage) est bas de plafond
+    start: { floor: 3, x: 480 },
+    stairs: [
+      { from: 0, bx: 300, tx: 480 },
+      { from: 1, bx: 300, tx: 470 },
+      { from: 2, bx: 330, tx: 110 },
+    ],
+    // la porte du haut saute un étage et dépose João chez Bourrage
+    doors: [
+      { id: 'A', floor: 3, x: 380, to: 'B' },
+      { id: 'B', floor: 1, x: 400, to: 'A' },
+    ],
+    traps: [{ floor: 1, x: 190 }],
+    cups: [
+      [3, 300], [3, 160],
+      [2, 170], [2, 400], [2, 470],
+      [1, 70], [1, 140], [1, 440],
+      [0, 140], [0, 420],
+    ],
+    boxes: [{ floor: 1, x: 250 }],
+    enemies: [
+      { type: 'gobetout', floor: 2, x: 200, a: 90, b: 250 },
+      // fonce sur João à son étage, ne prend ni escalier ni porte ; garde le café du recoin (70)
+      { type: 'bourrage', floor: 1, x: 100 },
+      { type: 'pourriel', floor: 0, x: 70, waitFloor: 0 },
     ],
   },
 ];

@@ -72,19 +72,34 @@ export function makeTextures(scene) {
   g.destroy();
 }
 
-export function drawBackground(scene, moon = true) {
+// Une journée de bureau : chaque niveau a son heure (règle anti-monotonie, GDD §4 bis)
+const SKY = {
+  dawn: { top: 0x3b3f78, bottom: 0xf3a77e, city: 0x2a2c55, lit: 0.18 },
+  morning: { top: 0x5fa8dc, bottom: 0xd4ecf5, city: 0x5a7391, lit: 0.04 },
+  afternoon: { top: 0x7d8fc2, bottom: 0xf7b968, city: 0x6a5d78, lit: 0.08 },
+  evening: { top: 0x332463, bottom: 0xf0875a, city: 0x231a3f, lit: 0.45 },
+  night: { top: COL.night1, bottom: COL.night2, city: 0x10162e, lit: 0.35 },
+};
+
+export function drawBackground(scene, moon = true, time = 'night') {
   const W = GW, H = GH; // taille du monde, pas du canevas (qui est ×Z)
+  const sky = SKY[time] ?? SKY.night;
   const g = scene.add.graphics();
-  g.fillGradientStyle(COL.night1, COL.night1, COL.night2, COL.night2, 1);
+  g.fillGradientStyle(sky.top, sky.top, sky.bottom, sky.bottom, 1);
   g.fillRect(0, 0, W, H);
+  if (time === 'dawn' || time === 'evening') {
+    g.fillStyle(0xffd27a, 0.55); g.fillCircle(time === 'dawn' ? 90 : W - 90, H * 0.62, 70);
+  } else if (time === 'morning' || time === 'afternoon') {
+    g.fillStyle(0xfff3c4, 0.8); g.fillCircle(time === 'morning' ? 110 : W - 110, H * 0.2, 46);
+  }
   // ville la nuit derrière les fenêtres
   const rnd = new Phaser.Math.RandomDataGenerator(['esch']);
   for (let i = 0; i < 12; i++) {
     const w = rnd.between(40, 90), h = rnd.between(260, 700), x = rnd.between(-20, W - 40);
-    g.fillStyle(0x10162e, 1);
+    g.fillStyle(sky.city, 1);
     g.fillRect(x, H - h, w, h);
     for (let y = H - h + 10; y < H - 10; y += 18) for (let xx = x + 8; xx < x + w - 8; xx += 14)
-      if (rnd.frac() < 0.35) { g.fillStyle(COL.gold, rnd.realInRange(0.35, 0.9)); g.fillRect(xx, y, 6, 8); }
+      if (rnd.frac() < sky.lit) { g.fillStyle(COL.gold, rnd.realInRange(0.35, 0.9)); g.fillRect(xx, y, 6, 8); }
   }
   // lune (pas en jeu : elle passait derrière le bandeau)
   if (!moon) return g;
@@ -99,22 +114,25 @@ export function drawBuilding(scene, L) {
   const W = GW;
   const g = scene.add.graphics();
   const F = L.floors;
-  const gap = F[0] - F[1];
+  const n = F.length;
+  // hauteur de chaque étage = distance au plancher du dessus (le dernier reprend celle d'en dessous)
+  const room = (i) => (i < n - 1 ? F[i] - F[i + 1] : F[n - 2] - F[n - 1]);
   const x0 = 30, x1 = W - 30;
   // murs intérieurs par étage, avec grandes baies vitrées
-  for (let i = 0; i < F.length; i++) {
-    const top = F[i] - gap + 18;
+  for (let i = 0; i < n; i++) {
+    const gap = room(i), top = F[i] - gap + 18;
     g.fillStyle(COL.wall, 0.16);
     g.fillRect(x0, top, x1 - x0, gap - 18);
+    const wh = Math.max(30, Math.min(96, gap - 70));
     for (let x = 60; x < x1 - 100; x += 160) {
       g.lineStyle(3, COL.ink, 0.5);
-      g.strokeRoundedRect(x, top + 24, 110, 96, 6);
+      g.strokeRoundedRect(x, top + 24, 110, wh, 6);
       g.lineStyle(2, COL.ink, 0.35);
-      g.lineBetween(x + 55, top + 24, x + 55, top + 120);
+      g.lineBetween(x + 55, top + 24, x + 55, top + 24 + wh);
     }
   }
   // toit
-  const roof = F[F.length - 1] - gap + 18;
+  const roof = F[n - 1] - room(n - 1) + 18;
   g.fillStyle(COL.ink);
   g.fillRect(x0 - 12, roof - 14, x1 - x0 + 24, 16);
   // sols
