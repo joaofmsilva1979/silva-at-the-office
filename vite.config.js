@@ -1,21 +1,21 @@
 import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
-// GitHub Pages sert le site sous /silva-au-bureau/
+// GitHub Pages sert le site sous /silva-at-the-office/
 export default defineConfig({
-  base: '/silva-au-bureau/',
+  base: '/silva-at-the-office/',
   build: { chunkSizeWarningLimit: 2000 },
   plugins: [
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['icons/*.png', 'sprites/*.png', 'install.html'],
       manifest: {
-        name: 'Silva au bureau',
-        short_name: 'Silva au bureau',
+        name: 'Silva @ the office',
+        short_name: 'Silva @ the office',
         description: 'Un jeu de plateforme-puzzle avec João.',
         lang: 'fr',
-        start_url: '/silva-au-bureau/',
-        scope: '/silva-au-bureau/',
+        start_url: '/silva-at-the-office/',
+        scope: '/silva-at-the-office/',
         display: 'fullscreen',
         orientation: 'portrait',
         background_color: '#172040',

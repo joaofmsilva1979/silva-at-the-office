@@ -11,4 +11,4 @@ git add -A
 git commit -q -m "Déploiement $(date '+%Y-%m-%d %H:%M')"
 git push -q -f "$REMOTE" gh-pages
 rm -rf .git
-echo "Publié : https://joaofmsilva1979.github.io/silva-au-bureau/"
+echo "Publié : https://joaofmsilva1979.github.io/silva-at-the-office/"
