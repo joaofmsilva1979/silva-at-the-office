@@ -91,6 +91,7 @@ const SKY = {
   afternoon: { top: 0x7d8fc2, bottom: 0xf7b968, city: 0x6a5d78, lit: 0.08 },
   noon: { top: 0x2f8fe0, bottom: 0xc6ecff, city: 0x7d9cba, lit: 0.0 },
   evening: { top: 0x332463, bottom: 0xf0875a, city: 0x231a3f, lit: 0.45 },
+  rain: { top: 0x46536e, bottom: 0x8e9cb3, city: 0x3a4459, lit: 0.22 },
   night: { top: COL.night1, bottom: COL.night2, city: 0x10162e, lit: 0.35 },
 };
 

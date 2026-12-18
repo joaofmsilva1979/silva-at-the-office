@@ -266,4 +266,43 @@ export const LEVELS = [
       { type: 'pivotin', floor: 3, x: 52 },
     ],
   },
+  {
+    num: 7,
+    name: 'L’averse',
+    time: 'rain',
+    // Nouveauté : Pourriel le chapardeur (chipe un café, le lâche quand on l'arrête).
+    // 5 étages, départ en haut à gauche, descente en zigzag jusqu'au hall.
+    difficulty: { chaseSpeed: 54, patrolSpeed: 52, keepCups: true, tips: false },
+    floors: [780, 640, 500, 360, 220],
+    start: { floor: 4, x: 60 },
+    stairs: [
+      { from: 0, bx: 60, tx: 160 },
+      { from: 1, bx: 320, tx: 440 },
+      { from: 2, bx: 240, tx: 120 },
+      { from: 3, bx: 340, tx: 460 },
+    ],
+    doors: [],
+    traps: [{ floor: 2, x: 340 }],
+    finale: 'rainbow',
+    family: [
+      { who: 'charlie', kind: 'floor', floor: 1, x: 200, delay: 600, stay: 3500, say: 'Papa, il pleut ! J’ai pris le parapluie !' },
+      { who: 'eugenie', kind: 'window', floor: 3, x: 420, say: 'Un café chaud, chéri ?', gift: 'espresso' },
+    ],
+    cups: [
+      [4, 200], [4, 330],
+      [3, 60], [3, 200], [3, 470],
+      [2, 80], [2, 420],
+      [1, 60], [1, 470],
+      [0, 260], [0, 400],
+    ],
+    reams: [{ floor: 4, x: 130 }, { floor: 1, x: 410 }],
+    // João arrive au 1er à droite du carton : en marchant à gauche il l'envoie sur Bourrage
+    boxes: [{ floor: 1, x: 260 }],
+    enemies: [
+      { type: 'pourriel', thief: true, floor: 3, x: 120, waitFloor: 3 },
+      { type: 'pivotin', floor: 2, x: 480 },
+      { type: 'bourrage', floor: 1, x: 90 },
+      { type: 'pourriel', thief: true, floor: 0, x: 470, waitFloor: 0 },
+    ],
+  },
 ];

@@ -51,12 +51,16 @@ export class Game extends Phaser.Scene {
     const span = F0[0] - F0[n - 1] + gaps[n - 2];
     this.k = Math.min((bottom - this.topY) / span, 330 / Math.max(...gaps));
     this.sk = Phaser.Math.Clamp(this.k, 0.8, 1.25);
+    // le saut ne doit pas traverser le plafond quand les étages sont serrés (5 étages)
+    this.jumpH = Math.min(JUMP_H * this.sk, Math.min(...gaps) * this.k * 0.55);
     this.joaoScale = JOAO_SCALE * this.sk;
     this.L = { ...base, floors: base.floors.map((y) => Math.round(bottom - (base.floors[0] - y) * this.k)) };
     const L = this.L;
     this.cameras.main.setZoom(Z).centerOn(W / 2, H / 2);
     makeTextures(this);
     drawBackground(this, false, L.time);
+    this.rain = null;
+    if (L.time === 'rain') this.startRain();
     drawBuilding(this, L);
     L.doors.forEach((d) => drawDoor(this, d, L.floors[d.floor]));
     this.exit = L.exit ? this.buildExit(L.exit) : null;
@@ -188,7 +192,8 @@ export class Game extends Phaser.Scene {
   }
 
   refreshHud() {
-    this.cupText.setText(`${this.taken}/${this.cups.length}`);
+    const stolen = this.cups.filter((c) => c.stolen).length;
+    this.cupText.setText(`${this.taken}/${this.cups.length}${stolen ? ` · ${stolen} chipé${stolen > 1 ? 's' : ''}` : ''}`);
     this.hearts.forEach((h, i) => h.setAlpha(i < this.lives ? 1 : 0.18));
     this.scoreText.setText(`${this.score} pts`);
   }
@@ -301,6 +306,7 @@ export class Game extends Phaser.Scene {
     if (!this.ended) this.updatePlayer(dt);
     this.updateBoxes(dt);
     this.updateShots(dt);
+    this.updateRain(dt);
     if (this.player.carry) this.carryImg.setPosition(this.player.x, this.player.spr.y - 240 * this.joaoScale - 16);
     this.enemies.forEach((e) => this.updateEnemy(e, dt));
     if (!this.ended) this.checkPickups();
@@ -335,7 +341,7 @@ export class Game extends Phaser.Scene {
       if (p.jump) {
         p.jump.t += dt;
         const k = Math.min(1, p.jump.t / JUMP_T);
-        p.lift = Math.sin(k * Math.PI) * JUMP_H * this.sk;
+        p.lift = Math.sin(k * Math.PI) * this.jumpH;
         p.spr.setTexture('joao_eureka').setFlipX(p.dir < 0);
         if (k >= 1) { p.jump = null; p.lift = 0; this.land(p); }
         p.spr.setPosition(p.x, p.y + 4 - p.lift);
@@ -364,6 +370,8 @@ export class Game extends Phaser.Scene {
       }
       const trap = !s && inp.down && !this.doorLock && this.traps.find((t) => t.floor === p.floor && Math.abs(p.x - t.x) < 30);
       if (s) {
+        // la touche gardée après l'escalier ne doit ni faire sauter ni lancer la ramette
+        this.doorLock = true;
         this.enterStairs(p, s, inp.up);
         sfx.stairs(inp.up);
       } else if (trap) {
@@ -474,6 +482,7 @@ export class Game extends Phaser.Scene {
   }
 
   stunEnemy(e) {
+    this.dropCup(e);
     {
       e.stun = STUN;
       e.stars = this.add.text(e.x, e.y - 95 * this.sk, '★ ★', { fontFamily: FONT, fontSize: '22px', color: '#f2b84b', stroke: '#3a1f2b', strokeThickness: 4 }).setOrigin(0.5).setDepth(40);
@@ -483,6 +492,92 @@ export class Game extends Phaser.Scene {
       this.tweens.add({ targets: pts, y: pts.y - 40, alpha: 0, duration: 800, onComplete: () => pts.destroy() });
       this.refreshHud();
     }
+  }
+
+  // ---------- Pourriel chapardeur ----------
+  steal(e, c) {
+    c.stolen = true;
+    c.cup.setVisible(false); c.steam.setVisible(false);
+    e.cupC = c;
+    e.cupImg = this.add.image(e.x, e.y - 80, 'cup').setOrigin(0.5, 1).setScale(0.8).setDepth(9);
+    sfx.steal();
+    this.refreshHud();
+    this.tipBox?.destroy(); this.tipBox = null;
+    this.tip('thief', 'Pourriel a chipé un café ! Saute-lui dessus ou lance-lui une ramette : il le lâche.');
+  }
+
+  dropCup(e) {
+    const c = e.cupC;
+    if (!c) return;
+    e.cupC = null;
+    e.cupImg.destroy(); e.cupImg = null;
+    c.stolen = false;
+    c.floor = e.floor;
+    c.x = Phaser.Math.Clamp(e.x + (e.x > W / 2 ? -34 : 34), MIN_X + 6, MAX_X - 6);
+    const y = this.L.floors[c.floor];
+    this.tweens.killTweensOf(c.cup);
+    c.cup.setPosition(c.x, y - 90).setVisible(true).setAlpha(1).setScale(1);
+    c.steam.setPosition(c.x - 2, y - 68).setVisible(true);
+    this.tweens.add({ targets: c.cup, y: y - 26, duration: 380, ease: 'Bounce.out',
+      onComplete: () => this.tweens.add({ targets: c.cup, y: y - 32, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.inOut' }) });
+    this.refreshHud();
+  }
+
+  // ---------- averse ----------
+  startRain() {
+    const H2 = H;
+    this.rain = { g: this.add.graphics(), drops: Array.from({ length: 70 }, () => ({ x: Math.random() * W, y: Math.random() * H2, v: 520 + Math.random() * 260 })) };
+    this.time.addEvent({ delay: 9000, loop: true, callback: () => { if (this.rain && !this.ended) this.lightning(); } });
+  }
+
+  updateRain(dt) {
+    const r = this.rain;
+    if (!r) return;
+    r.g.clear();
+    r.g.lineStyle(2, 0xdbe8ff, 0.45);
+    for (const d of r.drops) {
+      d.y += d.v * dt; d.x -= d.v * dt * 0.18;
+      if (d.y > H) { d.y = -20; d.x = Math.random() * (W + 80); }
+      r.g.lineBetween(d.x, d.y, d.x + 4, d.y - 18);
+    }
+  }
+
+  lightning() {
+    const f = this.add.rectangle(W / 2, H / 2, W, H, 0xffffff, 0.35).setDepth(2);
+    this.tweens.add({ targets: f, alpha: 0, duration: 260, onComplete: () => f.destroy() });
+    this.time.delayedCall(500, () => sfx.thunder());
+  }
+
+  rainbow() {
+    const p = this.player, y = this.L.floors[p.floor] + 4;
+    this.enemies.filter((e) => !e.out && e.floor === p.floor).forEach((e) => { e.out = true; this.tweens.add({ targets: e.spr, alpha: 0, duration: 400 }); });
+    if (this.rain) { this.tweens.add({ targets: this.rain.g, alpha: 0, duration: 600 }); }
+    const arc = this.add.graphics().setDepth(1).setAlpha(0);
+    [0xe0453a, 0xf2a03b, 0xf2d24b, 0x5fbf6a, 0x4f8fd8, 0x7a5cc4].forEach((c, i) => {
+      arc.lineStyle(14, c, 1);
+      arc.beginPath(); arc.arc(W / 2, this.topY + 420, 360 - i * 14, Math.PI * 1.05, Math.PI * 1.95); arc.strokePath();
+    });
+    this.tweens.add({ targets: arc, alpha: 0.6, duration: 900 });
+    const side = p.x > W / 2 ? -1 : 1;
+    const xs = [80, 150, 220].map((d) => Phaser.Math.Clamp(p.x + side * d, MIN_X, MAX_X));
+    [['eugenie_0', 0.95], ['charlie_0', 0.8], ['popcorn_face', 0.9 * 240 / 150 * 0.62]].forEach(([k, s], i) => {
+      const img = this.add.image(xs[i], y, k).setOrigin(0.5, 1).setScale(0).setDepth(7);
+      this.tweens.add({ targets: img, scale: this.joaoScale * s, delay: 150 + i * 180, duration: 350, ease: 'Back.out' });
+      if (k === 'popcorn_face') this.tweens.add({ targets: img, y: y - 18, delay: 800, duration: 220, yoyo: true, repeat: -1, ease: 'Quad.out' });
+    });
+    // Charlie tient le parapluie, sans dépasser le plafond (étages serrés)
+    const u = this.add.graphics().setDepth(8).setAlpha(0);
+    const F = this.L.floors, room = F[p.floor] - (F[p.floor + 1] ?? F[p.floor] - (F[0] - F[1]));
+    const ch = 240 * this.joaoScale * 0.8;
+    const ux = xs[1], uy = y - ch - 2, r = Phaser.Math.Clamp(room - ch - 14, 22, 40);
+    u.fillStyle(0xe0453a, 1); u.lineStyle(4, COL.ink, 1);
+    u.beginPath(); u.arc(ux, uy, r, Math.PI, 0); u.closePath(); u.fillPath(); u.strokePath();
+    u.lineBetween(ux, uy, ux, uy + ch * 0.45);
+    this.tweens.add({ targets: u, alpha: 1, delay: 500, duration: 300 });
+    const b = this.add.text(xs[0], y - 240 * this.joaoScale * 0.95 - 8, 'Il ne pleut plus !', {
+      fontFamily: FONT, fontSize: '18px', fontStyle: 'bold', color: '#3a1f2b', backgroundColor: '#fff6e6', padding: { x: 10, y: 5 },
+    }).setOrigin(0.5, 1).setDepth(40).setAlpha(0);
+    this.tweens.add({ targets: b, alpha: 1, delay: 800, duration: 200 });
   }
 
   // ---------- ramettes ----------
@@ -525,6 +620,7 @@ export class Game extends Phaser.Scene {
   }
 
   knockOut(e) {
+    this.dropCup(e);
     e.out = true;
     e.stars?.destroy(); e.stars = null;
     this.score += 500;
@@ -625,8 +721,15 @@ export class Game extends Phaser.Scene {
     } else if (def.brain === 'chase' && !this.ended) {
       const p = this.player;
       const target = p.state === 'stairs' ? p.st.toFloor : p.floor;
+      // le chapardeur file d'abord vers un café de son étage, sauf si João est tout près
+      const loot = e.thief && !e.cupC && !(target === e.floor && Math.abs(p.x - e.x) < 130)
+        ? this.cups.filter((c) => !c.taken && !c.hidden && !c.stolen && c.floor === e.floor).sort((a, b) => Math.abs(a.x - e.x) - Math.abs(b.x - e.x))[0]
+        : null;
       let goal;
-      if (target === e.floor) goal = p.x;
+      if (loot) {
+        goal = loot.x;
+        if (Math.abs(loot.x - e.x) < 6) this.steal(e, loot);
+      } else if (target === e.floor) goal = p.x;
       else {
         const up = target > e.floor;
         const s = up ? this.L.stairs.find((s) => s.from === e.floor) : this.L.stairs.find((s) => s.from + 1 === e.floor);
@@ -642,6 +745,7 @@ export class Game extends Phaser.Scene {
     }
     const bob = def.float ? Math.sin(e.t * 5) * 6 - 18 : Math.sin(e.t * 18) * 1.2;
     e.spr.setPosition(e.x, e.y + bob + (def.float ? 0 : 4));
+    e.cupImg?.setPosition(e.spr.x, e.spr.y - e.spr.displayHeight - 4);
     if (def.float) {
       e.spr.setScale(e.scale * (1 + Math.sin(e.t * 14) * 0.03), e.scale * (1 - Math.sin(e.t * 14) * 0.04));
       e.spr.setAngle(e.dir * 6);
@@ -844,6 +948,7 @@ export class Game extends Phaser.Scene {
   trapEnemy(e, t) {
     e.trapped = t;
     e.x = t.x;
+    this.dropCup(e);
     // seule la tête dépasse du sol : on coupe le bas du dessin
     const fr = e.spr.frame;
     e.spr.setAngle(0).setScale(e.scale).setPosition(t.x, t.y + e.spr.displayHeight * 0.55).setCrop(0, 0, fr.width, fr.height * 0.45);
@@ -1066,7 +1171,7 @@ export class Game extends Phaser.Scene {
       this.tip('ream', 'Une ramette ! ▼ pour la lancer : l’ennui touché est sonné 4 s.');
     }
     for (const c of this.cups) {
-      if (c.taken || c.hidden || c.floor !== p.floor || p.state !== 'walk') continue;
+      if (c.taken || c.hidden || c.stolen || c.floor !== p.floor || p.state !== 'walk') continue;
       if (Math.abs(c.x - p.x) < 26) {
         c.taken = true;
         sfx.cup(this.taken);
@@ -1128,6 +1233,7 @@ export class Game extends Phaser.Scene {
       this.tweens.add({ targets: p.spr, y: p.spr.y - 24, duration: 260, yoyo: true, repeat: 2, ease: 'Quad.out' });
     }
     if (this.L.finale === 'picnic') this.picnic();
+    if (this.L.finale === 'rainbow') this.rainbow();
     // la scène de fin a le temps d'être vue avant le panneau
     this.time.delayedCall(this.L.finale ? 2800 : 1300, () => {
       const next = LEVELS[this.levelIndex + 1];
