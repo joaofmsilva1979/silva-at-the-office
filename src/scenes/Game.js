@@ -8,7 +8,7 @@ const WALK = 150;
 const STAIR_TIME = 1000;
 const JOAO_SCALE = 0.52;
 const PAD_H = 186; // zone des boutons en bas
-const TOP_Y = 128; // bas du bandeau
+const TOP_Y = 158; // bas du bandeau (+ ligne « j'écoute »)
 
 const ENEMY = {
   pourriel: { tex: 'pourriel_face', scale: 0.34, speed: 62, brain: 'chase', float: true },
@@ -114,29 +114,30 @@ export class Game extends Phaser.Scene {
 
   // ---------- HUD ----------
   buildHud() {
+    // deux lignes bien espacées : titre + boutons, puis cafés · vies · score
     const panel = this.add.graphics();
-    panel.fillStyle(0x0d1226, 0.78);
-    panel.fillRoundedRect(12, 14, W - 24, 92, 18);
-    this.add.text(30, 40, `Niveau ${this.L.num} · ${this.L.name}`, { fontFamily: FONT, fontSize: '20px', fontStyle: 'bold', color: '#fff6e6' }).setOrigin(0, 0.5);
-    // Boutons ronds de 48 (taille tactile recommandée Apple/Google), icônes dessinées
+    panel.fillStyle(0x0d1226, 0.82);
+    panel.fillRoundedRect(12, 10, W - 24, 122, 22);
+    this.add.text(32, 44, `Niveau ${this.L.num} · ${this.L.name}`, { fontFamily: FONT, fontSize: '21px', fontStyle: 'bold', color: '#fff6e6' }).setOrigin(0, 0.5);
+    // boutons ronds de 50 (cible tactile Apple 44 / Google 48), 16 d'écart, icônes dessinées
     const btn = (x, type, isOff, onTap) => {
       const g = this.add.graphics();
       const paint = (off) => {
         g.clear();
-        g.fillStyle(0xfff6e6, 1); g.fillCircle(x, 40, 22);
-        drawIcon(g, type, x, 40, 1, 0x3a1f2b, off);
+        g.fillStyle(0xfff6e6, 1); g.fillCircle(x, 44, 25);
+        drawIcon(g, type, x, 44, 1.1, 0x3a1f2b, off);
       };
       paint(isOff);
-      this.add.zone(x, 40, 52, 52).setInteractive({ useHandCursor: true }).on('pointerdown', () => paint(onTap()));
+      this.add.zone(x, 44, 58, 58).setInteractive({ useHandCursor: true }).on('pointerdown', () => paint(onTap()));
     };
-    btn(W - 40, 'sound', isMuted(), () => toggleMute());
-    btn(W - 98, 'home', false, () => { this.scene.start('Title'); return false; });
-    this.voiceText = this.add.text(W / 2, 117, voiceOn() ? 'j’écoute…' : '', { fontFamily: FONT, fontSize: '17px', fontStyle: 'bold', color: '#f2b84b' }).setOrigin(0.5).setDepth(60);
-    this.add.image(42, 80, 'cup').setScale(0.6);
-    this.cupText = this.add.text(62, 80, '', { fontFamily: FONT, fontSize: '22px', fontStyle: 'bold', color: '#f2b84b' }).setOrigin(0, 0.5);
+    btn(W - 48, 'sound', isMuted(), () => toggleMute());
+    btn(W - 114, 'home', false, () => { this.scene.start('Title'); return false; });
+    this.voiceText = this.add.text(W / 2, 146, voiceOn() ? 'j’écoute…' : '', { fontFamily: FONT, fontSize: '17px', fontStyle: 'bold', color: '#f2b84b' }).setOrigin(0.5).setDepth(60);
+    this.add.image(44, 100, 'cup').setScale(0.7);
+    this.cupText = this.add.text(68, 100, '', { fontFamily: FONT, fontSize: '23px', fontStyle: 'bold', color: '#f2b84b' }).setOrigin(0, 0.5);
     this.hearts = [];
-    for (let i = 0; i < 5; i++) this.hearts.push(this.add.image(180 + i * 30, 80, 'heart').setScale(0.9));
-    this.scoreText = this.add.text(W - 30, 80, '', { fontFamily: FONT, fontSize: '20px', fontStyle: 'bold', color: '#fff6e6' }).setOrigin(1, 0.5);
+    for (let i = 0; i < 5; i++) this.hearts.push(this.add.image(W / 2 - 76 + i * 38, 100, 'heart').setScale(1));
+    this.scoreText = this.add.text(W - 34, 100, '', { fontFamily: FONT, fontSize: '22px', fontStyle: 'bold', color: '#fff6e6' }).setOrigin(1, 0.5);
     this.refreshHud();
   }
 

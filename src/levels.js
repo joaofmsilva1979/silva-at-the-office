@@ -16,7 +16,13 @@ export function measureSafe() {
   const cs = getComputedStyle(d);
   const box = document.getElementById('game');
   const k = box && box.clientWidth ? W / box.clientWidth : 1;
-  const top = Math.round((parseFloat(cs.paddingTop) || 0) * k), bottom = Math.round((parseFloat(cs.paddingBottom) || 0) * k);
+  let topPx = parseFloat(cs.paddingTop) || 0, botPx = parseFloat(cs.paddingBottom) || 0;
+  // iOS (app installée) renvoie parfois 0 au lancement : le bandeau passait sous l'heure et la batterie.
+  // Filet de sécurité : sur un iPhone à encoche installé, on applique au moins ses marges standard.
+  const standalone = navigator.standalone || matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches;
+  const tall = box && box.clientWidth && box.clientHeight / box.clientWidth > 2;
+  if (standalone && tall && /iPhone/.test(navigator.userAgent)) { topPx = Math.max(topPx, 59); botPx = Math.max(botPx, 34); }
+  const top = Math.round(topPx * k), bottom = Math.round(botPx * k);
   d.remove();
   const changed = top !== SAFE.top || bottom !== SAFE.bottom;
   SAFE.top = top; SAFE.bottom = bottom;
