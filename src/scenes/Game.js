@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { LEVELS, W, H, OY, Z, SAFE, MIN_X, MAX_X } from '../levels.js';
 import { sfx, isMuted, toggleMute, startMusic, stopMusic, setMusicRate } from '../sfx.js';
 import { saveWin, getAssist, bumpAssist } from '../progress.js';
+import { apresVictoire, ouvrirClassement } from '../classement.js';
 import { voiceSupported, voiceOn, toggleVoice, bindVoice } from '../voice.js';
 import { COL, FONT, makeTextures, drawBackground, drawBuilding, drawDoor, drawIcon } from '../draw.js';
 
@@ -28,6 +29,8 @@ export class Game extends Phaser.Scene {
     this.scoreAtStart = data.scoreAtStart ?? this.score;
     this.kept = data.kept ?? [];
     this.deaths = data.deaths ?? 0;
+    // une partie commence quand on part de zéro ; elle continue de niveau en niveau
+    if (this.score === 0 && this.deaths === 0 && this.kept.length === 0) this.registry.set('runStart', Date.now());
   }
 
   create() {
@@ -798,6 +801,8 @@ export class Game extends Phaser.Scene {
     this.tweens.add({ targets: p.spr, y: p.spr.y - 24, duration: 260, yoyo: true, repeat: 2, ease: 'Quad.out' });
     this.time.delayedCall(1300, () => {
       const next = LEVELS[this.levelIndex + 1];
+      const debut = this.registry.get('runStart') ?? Date.now();
+      apresVictoire({ score: this.score, niveau: this.L.num, duree_s: Math.round((Date.now() - debut) / 1000) });
       if (next) this.panel('Niveau terminé !', `${this.score} pts`, 'Niveau suivant', () => this.scene.restart({ level: this.levelIndex + 1, lives: Math.min(9, this.lives + 1), score: this.score }));
       else this.panel('Niveau terminé !', `${this.score} pts · le niveau ${this.L.num + 1} arrive bientôt`, 'Rejouer', () => this.scene.restart({ level: this.levelIndex, lives: 5, score: 0 }));
     });
@@ -807,16 +812,21 @@ export class Game extends Phaser.Scene {
     const box = this.add.container(W / 2, H / 2 - 40).setDepth(100);
     const g = this.add.graphics();
     g.fillStyle(0x0d1226, 0.92);
-    g.fillRoundedRect(-230, -110, 460, 220, 24);
+    g.fillRoundedRect(-230, -110, 460, 270, 24);
     g.lineStyle(4, COL.gold);
-    g.strokeRoundedRect(-230, -110, 460, 220, 24);
+    g.strokeRoundedRect(-230, -110, 460, 270, 24);
     const t = this.add.text(0, -58, title, { fontFamily: FONT, fontSize: '34px', fontStyle: 'bold', color: '#fff6e6' }).setOrigin(0.5);
     const s = this.add.text(0, -12, sub, { fontFamily: FONT, fontSize: '18px', color: '#f2b84b' }).setOrigin(0.5);
     const btn = this.add.text(0, 58, `  ${cta}  `, { fontFamily: FONT, fontSize: '24px', fontStyle: 'bold', color: '#172040', backgroundColor: '#f2b84b', padding: { x: 18, y: 10 } })
       .setOrigin(0.5).setInteractive({ useHandCursor: true });
-    btn.on('pointerdown', () => { sfx.bip(); onCta(); });
+    // un toucher sur une fenêtre du classement ne doit pas traverser jusqu'au bouton du dessous
+    const libre = () => !document.querySelector('.jj-voile.ouvert');
+    btn.on('pointerdown', () => { if (libre()) { sfx.bip(); onCta(); } });
     this.input.keyboard.once('keydown-ENTER', () => { sfx.bip(); onCta(); });
-    box.add([g, t, s, btn]);
+    const top = this.add.text(0, 124, '🏆 Classement', { fontFamily: FONT, fontSize: '20px', fontStyle: 'bold', color: '#fff6e6', padding: { x: 14, y: 10 } })
+      .setOrigin(0.5).setInteractive({ useHandCursor: true });
+    top.on('pointerdown', () => { if (libre()) { sfx.bip(); ouvrirClassement(); } });
+    box.add([g, t, s, btn, top]);
     box.setScale(0.6).setAlpha(0);
     this.tweens.add({ targets: box, scale: 1, alpha: 1, duration: 260, ease: 'Back.out' });
   }

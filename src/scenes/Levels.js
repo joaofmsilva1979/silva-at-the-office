@@ -3,6 +3,7 @@ import { sfx, startMusic } from '../sfx.js';
 import { FONT, COL, makeTextures, drawBackground, drawIcon } from '../draw.js';
 import { LEVELS, W, H, Z, SAFE } from '../levels.js';
 import { loadProgress } from '../progress.js';
+import { ouvrirClassement } from '../classement.js';
 
 // Choix du niveau : on reprend où on s'était arrêté, ou on rejoue un niveau déjà gagné.
 export class Levels extends Phaser.Scene {
@@ -21,6 +22,10 @@ export class Levels extends Phaser.Scene {
     drawIcon(back, 'home', 52, top + 4, 1.1, COL.ink);
     this.add.zone(52, top + 4, 58, 58).setInteractive({ useHandCursor: true }).on('pointerdown', () => { sfx.bip(); this.scene.start('Title'); });
 
+    const cup = this.add.graphics();
+    cup.fillStyle(0xfff6e6, 1); cup.fillCircle(W - 52, top + 4, 25);
+    this.add.text(W - 52, top + 5, '🏆', { fontSize: '24px' }).setOrigin(0.5);
+    this.add.zone(W - 52, top + 4, 58, 58).setInteractive({ useHandCursor: true }).on('pointerdown', () => { sfx.bip(); ouvrirClassement(); });
     this.add.text(W / 2, top + 80, 'Choisis ton niveau', { fontFamily: FONT, fontSize: '34px', fontStyle: 'bold', color: '#fff6e6', stroke: '#3a1f2b', strokeThickness: 8 }).setOrigin(0.5);
 
     LEVELS.forEach((L, i) => {

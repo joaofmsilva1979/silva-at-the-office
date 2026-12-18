@@ -1,0 +1,11 @@
+# Configuration du classement. Aucun secret ici : le sel des empreintes est un secret Cloudflare (wrangler secret put SEL).
+name = "bureau-classement"
+main = "worker.js"
+workers_dev = true
+preview_urls = false
+compatibility_date = "2026-12-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "bureau-classement"
+database_id = "1f4c0a72-3a28-41f8-9aa2-1cd24a32639d"
