@@ -2,11 +2,13 @@ import Phaser from 'phaser';
 import { LEVELS, W, H, OY, Z, MIN_X, MAX_X } from '../levels.js';
 import { sfx, isMuted, toggleMute } from '../sfx.js';
 import { voiceSupported, voiceOn, toggleVoice, bindVoice } from '../voice.js';
-import { COL, FONT, makeTextures, drawBackground, drawBuilding, drawDoor } from '../draw.js';
+import { COL, FONT, makeTextures, drawBackground, drawBuilding, drawDoor, drawIcon } from '../draw.js';
 
 const WALK = 150;
 const STAIR_TIME = 1000;
 const JOAO_SCALE = 0.52;
+const PAD_H = 186; // zone des boutons en bas
+const TOP_Y = 128; // bas du bandeau
 
 const ENEMY = {
   pourriel: { tex: 'pourriel_face', scale: 0.34, speed: 62, brain: 'chase', float: true },
@@ -26,7 +28,15 @@ export class Game extends Phaser.Scene {
 
   create() {
     const base = LEVELS[this.levelIndex];
-    this.L = { ...base, floors: base.floors.map((y) => y + OY) };
+    // Les plans sont dessinés pour 960 de haut ; l'immeuble est étiré pour occuper tout l'espace
+    // entre le bandeau (haut) et les boutons (bas), quelle que soit la forme du téléphone.
+    const bottom = H - PAD_H - 34;
+    const baseGap = base.floors[0] - base.floors[1];
+    const gap = Math.min(330, (bottom - TOP_Y) / base.floors.length);
+    this.k = gap / baseGap;
+    this.sk = Phaser.Math.Clamp(this.k, 0.9, 1.25);
+    this.joaoScale = JOAO_SCALE * this.sk;
+    this.L = { ...base, floors: base.floors.map((y) => Math.round(bottom - (base.floors[0] - y) * this.k)) };
     const L = this.L;
     this.cameras.main.setZoom(Z).centerOn(W / 2, H / 2);
     makeTextures(this);
@@ -60,7 +70,7 @@ export class Game extends Phaser.Scene {
     this.player = {
       floor: L.start.floor, x: L.start.x, y: L.floors[L.start.floor], dir: 1,
       state: 'walk', st: null, still: 0,
-      spr: this.add.image(L.start.x, L.floors[L.start.floor] + 4, 'joao_marche_1').setOrigin(0.5, 1).setScale(JOAO_SCALE),
+      spr: this.add.image(L.start.x, L.floors[L.start.floor] + 4, 'joao_marche_1').setOrigin(0.5, 1).setScale(this.joaoScale),
     };
     this.walkFrame = 0;
     this.walkClock = 0;
@@ -83,7 +93,8 @@ export class Game extends Phaser.Scene {
   spawnEnemy(e) {
     const def = ENEMY[e.type];
     const y = this.L.floors[e.floor];
-    const spr = this.add.image(e.x, y, def.tex).setOrigin(0.5, 1).setScale(def.scale);
+    const scale = def.scale * this.sk;
+    const spr = this.add.image(e.x, y, def.tex).setOrigin(0.5, 1).setScale(scale);
     const speed = def.brain === 'chase' ? this.diff.chaseSpeed : this.diff.patrolSpeed;
     const sleep = def.brain === 'chase' ? (this.diff.wakeAfter ?? 0) / 1000 : 0;
     let zzz = null;
@@ -91,7 +102,7 @@ export class Game extends Phaser.Scene {
       zzz = this.add.text(e.x + 30, y - 95, 'z z z', { fontFamily: FONT, fontSize: '20px', fontStyle: 'bold', color: '#c9cbe0' }).setOrigin(0.5).setDepth(20);
       this.tweens.add({ targets: zzz, y: y - 110, alpha: 0.4, duration: 700, yoyo: true, repeat: -1 });
     }
-    return { ...e, def, speed, y, dir: 1, state: 'walk', st: null, spr, t: Math.random() * 10, out: false, sleep, zzz };
+    return { ...e, def, speed, y, dir: 1, state: 'walk', st: null, spr, t: Math.random() * 10, out: false, sleep, zzz, scale };
   }
 
   // ---------- HUD ----------
@@ -100,21 +111,20 @@ export class Game extends Phaser.Scene {
     panel.fillStyle(0x0d1226, 0.78);
     panel.fillRoundedRect(12, 14, W - 24, 92, 18);
     this.add.text(30, 40, `Niveau ${this.L.num} · ${this.L.name}`, { fontFamily: FONT, fontSize: '20px', fontStyle: 'bold', color: '#fff6e6' }).setOrigin(0, 0.5);
-    // Pastilles nettes et contrastées : allumé = fond or, éteint = fond clair barré
-    const btn = (x, label, active, onTap) => {
-      const bg = this.add.circle(x, 40, 21, 0xffffff, 1).setInteractive({ useHandCursor: true });
-      const t = this.add.text(x, 41, label, { fontFamily: FONT, fontSize: '22px', color: '#172040' }).setOrigin(0.5);
-      const bar = this.add.rectangle(x, 40, 34, 4, 0xe0453a).setAngle(-45);
-      const paint = (on) => { bg.setFillStyle(on ? 0xf2b84b : 0xe9e4f2, 1); bar.setVisible(!on); };
-      paint(active);
-      bg.on('pointerdown', () => paint(onTap()));
-      return { bg, t, bar, paint };
+    // Boutons ronds de 48 (taille tactile recommandée Apple/Google), icônes dessinées
+    const btn = (x, type, isOff, onTap) => {
+      const g = this.add.graphics();
+      const paint = (off) => {
+        g.clear();
+        g.fillStyle(0xfff6e6, 1); g.fillCircle(x, 40, 22);
+        drawIcon(g, type, x, 40, 1, 0x3a1f2b, off);
+      };
+      paint(isOff);
+      this.add.zone(x, 40, 52, 52).setInteractive({ useHandCursor: true }).on('pointerdown', () => paint(onTap()));
     };
-    btn(W - 36, '🔊', !isMuted(), () => !toggleMute());
-    const home = btn(W - 86, '⌂', true, () => { this.scene.start('Title'); return true; });
-    home.t.setFontSize(26).setY(38);
-    if (voiceSupported) btn(W - 136, '🎤', voiceOn(), () => { const on = toggleVoice(); sfx.bip(); return on; });
-    this.voiceText = this.add.text(W / 2, 124, voiceOn() ? '🎤 j’écoute' : '', { fontFamily: FONT, fontSize: '17px', fontStyle: 'bold', color: '#f2b84b' }).setOrigin(0.5).setDepth(60);
+    btn(W - 40, 'sound', isMuted(), () => toggleMute());
+    btn(W - 98, 'home', false, () => { this.scene.start('Title'); return false; });
+    this.voiceText = this.add.text(W / 2, 117, voiceOn() ? 'j’écoute…' : '', { fontFamily: FONT, fontSize: '17px', fontStyle: 'bold', color: '#f2b84b' }).setOrigin(0.5).setDepth(60);
     this.add.image(42, 80, 'cup').setScale(0.6);
     this.cupText = this.add.text(62, 80, '', { fontFamily: FONT, fontSize: '22px', fontStyle: 'bold', color: '#f2b84b' }).setOrigin(0, 0.5);
     this.hearts = [];
@@ -134,21 +144,40 @@ export class Game extends Phaser.Scene {
     this.input.addPointer(3);
     const pad = this.add.graphics();
     pad.fillStyle(0x0d1226, 0.55);
-    const py = H - 170;
-    pad.fillRoundedRect(12, py, W - 24, 156, 26);
+    const py = H - PAD_H;
+    pad.fillRoundedRect(12, py, W - 24, PAD_H - 10, 26);
+    const cy = py + (PAD_H - 10) / 2;
+    if (voiceSupported) this.buildMic(this.sys.game.device.input.touch ? 318 : W - 64, cy);
     if (!this.sys.game.device.input.touch) {
-      this.add.text(W / 2, py + 78, '← → marcher\n↑ ↓ escaliers et portes\nfonce dans un carton pour le lancer', { fontFamily: FONT, fontSize: '19px', color: '#c9cbe0', align: 'center', lineSpacing: 8 }).setOrigin(0.5);
+      this.add.text(W / 2 - 50, cy, '← → marcher\n↑ ↓ escaliers et portes\nfonce dans un carton pour le lancer', { fontFamily: FONT, fontSize: '19px', color: '#c9cbe0', align: 'center', lineSpacing: 8 }).setOrigin(0.5);
       return;
     }
     const mk = (x, y, label, key) => {
-      const c = this.add.circle(x, y, 40, 0xffffff, 0.12).setStrokeStyle(4, 0xf2b84b, 0.55).setDepth(50).setInteractive();
+      const c = this.add.circle(x, y, 39, 0xffffff, 0.12).setStrokeStyle(4, 0xf2b84b, 0.55).setDepth(50).setInteractive();
       this.add.text(x, y, label, { fontFamily: FONT, fontSize: '36px', color: '#fff6e6' }).setOrigin(0.5).setDepth(51);
       const on = () => { this.touch[key] = true; c.setFillStyle(0xf2b84b, 0.35); };
       const off = () => { this.touch[key] = false; c.setFillStyle(0xffffff, 0.12); };
       c.on('pointerdown', on); c.on('pointerup', off); c.on('pointerout', off);
     };
-    mk(80, py + 78, '◀', 'left'); mk(200, py + 78, '▶', 'right');
-    mk(452, py + 36, '▲', 'up'); mk(452, py + 118, '▼', 'down');
+    mk(76, cy, '◀', 'left'); mk(194, cy, '▶', 'right');
+    mk(456, cy - 44, '▲', 'up'); mk(456, cy + 44, '▼', 'down');
+  }
+
+  // Gros bouton micro au centre de la zone des pouces : visible, jamais sous l'encoche
+  buildMic(x, y) {
+    const g = this.add.graphics().setDepth(50);
+    const ring = this.add.circle(x, y, 34).setStrokeStyle(4, 0xf2b84b, 0.8).setDepth(49).setVisible(false);
+    const pulse = this.tweens.add({ targets: ring, scale: 1.35, alpha: 0, duration: 1100, repeat: -1, paused: true });
+    const paint = (on) => {
+      g.clear();
+      g.fillStyle(on ? 0xf2b84b : 0xffffff, on ? 1 : 0.12); g.fillCircle(x, y, 32);
+      g.lineStyle(4, 0xf2b84b, on ? 1 : 0.55); g.strokeCircle(x, y, 32);
+      drawIcon(g, 'mic', x, y, 1.15, on ? 0x3a1f2b : 0xfff6e6, !on);
+      ring.setVisible(on); on ? pulse.resume() : pulse.pause();
+    };
+    paint(voiceOn());
+    this.add.zone(x, y, 72, 72).setInteractive({ useHandCursor: true }).setDepth(52)
+      .on('pointerdown', () => { const on = toggleVoice(); sfx.bip(); paint(on); });
   }
 
   input4() {
@@ -196,7 +225,7 @@ export class Game extends Phaser.Scene {
     if ((v.move < 0 && p.x <= MIN_X + 1) || (v.move > 0 && p.x >= MAX_X - 1)) v.move = 0;
     if (!v.goal) return;
     const t = this.voiceTarget(v.goal);
-    if (!t) { v.goal = null; v.move = 0; this.voiceText?.setText('🎤 rien par ici'); return; }
+    if (!t) { v.goal = null; v.move = 0; this.voiceText?.setText('rien par ici'); return; }
     const dx = t.x - p.x;
     if (Math.abs(dx) < 8) { v.move = 0; v.pulse = t.key; v.goal = null; }
     else v.move = Math.sign(dx);
@@ -288,12 +317,12 @@ export class Game extends Phaser.Scene {
     this.invuln = Math.max(this.invuln, 500);
     sfx.door();
     this.tweens.add({
-      targets: p.spr, alpha: 0, scaleX: JOAO_SCALE * 0.6, duration: 180,
+      targets: p.spr, alpha: 0, scaleX: this.joaoScale * 0.6, duration: 180,
       onComplete: () => {
         p.floor = other.floor; p.x = other.x; p.y = this.L.floors[other.floor];
         p.spr.setPosition(p.x, p.y + 4);
         this.tweens.add({
-          targets: p.spr, alpha: 1, scaleX: JOAO_SCALE, duration: 200,
+          targets: p.spr, alpha: 1, scaleX: this.joaoScale, duration: 200,
           onComplete: () => { p.state = 'walk'; this.doorLock = true; },
         });
       },
@@ -374,7 +403,7 @@ export class Game extends Phaser.Scene {
     const bob = def.float ? Math.sin(e.t * 5) * 6 - 18 : Math.sin(e.t * 18) * 1.2;
     e.spr.setPosition(e.x, e.y + bob + (def.float ? 0 : 4));
     if (def.float) {
-      e.spr.setScale(def.scale * (1 + Math.sin(e.t * 14) * 0.03), def.scale * (1 - Math.sin(e.t * 14) * 0.04));
+      e.spr.setScale(e.scale * (1 + Math.sin(e.t * 14) * 0.03), e.scale * (1 - Math.sin(e.t * 14) * 0.04));
       e.spr.setAngle(e.dir * 6);
     } else e.spr.setFlipX(e.dir < 0);
   }
@@ -386,13 +415,13 @@ export class Game extends Phaser.Scene {
     if (seen[key] || this.tipBox) return;
     seen[key] = true;
     this.registry.set('tips', seen);
-    const t = this.add.text(W / 2, 150, text, {
+    const t = this.add.text(W / 2, TOP_Y + 4, text, {
       fontFamily: FONT, fontSize: '21px', fontStyle: 'bold', color: '#172040', backgroundColor: '#f2b84b',
       padding: { x: 16, y: 10 }, align: 'center', wordWrap: { width: W - 80 },
     }).setOrigin(0.5).setDepth(90).setAlpha(0);
     this.tipBox = t;
     sfx.bip();
-    this.tweens.add({ targets: t, alpha: 1, y: 160, duration: 220 });
+    this.tweens.add({ targets: t, alpha: 1, y: TOP_Y + 14, duration: 220 });
     this.time.delayedCall(2600, () => this.tweens.add({ targets: t, alpha: 0, duration: 300, onComplete: () => { t.destroy(); this.tipBox = null; } }));
   }
 

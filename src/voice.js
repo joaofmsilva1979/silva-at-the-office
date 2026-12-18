@@ -56,19 +56,19 @@ function start() {
       const from = done.get(i) ?? 0;
       cmds.slice(from).forEach((c) => onCommand?.(c));
       done.set(i, Math.max(from, cmds.length));
-      onStatus?.(`🎤 « ${text.split(/\s+/).slice(-3).join(' ')} »`);
+      onStatus?.(`« ${text.split(/\s+/).slice(-3).join(' ')} »`);
     }
   };
   rec.onerror = (e) => {
     if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
       on = false;
-      onStatus?.('🎤 micro refusé : autorise-le dans les réglages');
+      onStatus?.('micro refusé : autorise-le dans les réglages');
     }
   };
   // Les navigateurs coupent l'écoute après un silence : on relance tant que le joueur n'a pas éteint.
   rec.onend = () => { if (on) setTimeout(() => { try { rec.start(); } catch { /* déjà relancé */ } }, 150); };
-  try { rec.start(); onStatus?.('🎤 j’écoute : gauche, droite, monte, descends, porte, stop'); }
-  catch { on = false; onStatus?.('🎤 vocal indisponible'); }
+  try { rec.start(); onStatus?.('j’écoute : gauche, droite, monte, descends, porte, stop'); }
+  catch { on = false; onStatus?.('vocal indisponible'); }
 }
 
 function stop() {

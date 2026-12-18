@@ -169,3 +169,33 @@ export function drawDoor(scene, d, y) {
   scene.add.text(d.x, y - 69, d.id, { fontFamily: FONT, fontSize: '16px', fontStyle: 'bold', color: '#3a1f2b' }).setOrigin(0.5);
   return g;
 }
+
+// Icônes dessinées au trait (pas d'emoji : rendu identique et net sur tous les téléphones)
+export function drawIcon(g, type, x, y, s, color, off = false) {
+  g.lineStyle(3.5 * s, color, 1);
+  g.fillStyle(color, 1);
+  if (type === 'home') {
+    g.beginPath();
+    g.moveTo(x - 11 * s, y - 1 * s); g.lineTo(x, y - 11 * s); g.lineTo(x + 11 * s, y - 1 * s);
+    g.strokePath();
+    g.strokeRect(x - 7 * s, y - 2 * s, 14 * s, 12 * s);
+    g.fillRect(x - 2.5 * s, y + 3 * s, 5 * s, 7 * s);
+  } else if (type === 'sound') {
+    g.fillRect(x - 11 * s, y - 4 * s, 6 * s, 8 * s);
+    g.fillTriangle(x - 6 * s, y - 4 * s, x + 2 * s, y - 10 * s, x + 2 * s, y + 10 * s);
+    g.fillTriangle(x - 6 * s, y + 4 * s, x - 6 * s, y - 4 * s, x + 2 * s, y + 10 * s);
+    if (!off) {
+      g.beginPath(); g.arc(x + 3 * s, y, 6 * s, -0.9, 0.9); g.strokePath();
+      g.beginPath(); g.arc(x + 3 * s, y, 11 * s, -0.9, 0.9); g.strokePath();
+    } else {
+      g.lineBetween(x + 6 * s, y - 5 * s, x + 14 * s, y + 5 * s);
+      g.lineBetween(x + 14 * s, y - 5 * s, x + 6 * s, y + 5 * s);
+    }
+  } else if (type === 'mic') {
+    g.fillRoundedRect(x - 5 * s, y - 13 * s, 10 * s, 17 * s, 5 * s);
+    g.beginPath(); g.arc(x, y - 2 * s, 9 * s, 0.1, Math.PI - 0.1); g.strokePath();
+    g.lineBetween(x, y + 7 * s, x, y + 12 * s);
+    g.lineBetween(x - 6 * s, y + 12 * s, x + 6 * s, y + 12 * s);
+    if (off) { g.lineStyle(3.5 * s, 0xe0453a, 1); g.lineBetween(x - 13 * s, y - 13 * s, x + 13 * s, y + 13 * s); }
+  }
+}
