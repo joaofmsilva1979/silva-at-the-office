@@ -106,6 +106,8 @@ bark() { [0, 0.2].forEach((at) => { tone({ f: 520, to: 300, dur: 0.11, type: 'sq
 creak() { tone({ f: 110, to: 70, dur: 0.3, type: 'sawtooth', vol: 0.07, vib: 12 }); },
 toss() { noise({ dur: 0.3, from: 600, to: 2400, vol: 0.12 }); },
   espresso() { [523, 659, 784, 1047, 1319].forEach((f, i) => tone({ f, dur: 0.09, type: 'square', vol: 0.16, at: i * 0.06 })); },
+  jump() { tone({ f: 330, to: 880, dur: 0.18, type: 'square', vol: 0.12 }); },
+  bonk() { tone({ f: 520, to: 120, dur: 0.25, type: 'triangle', vol: 0.3 }); [1319, 1568, 1319].forEach((f, i) => tone({ f, dur: 0.07, type: 'sine', vol: 0.1, at: 0.2 + i * 0.08 })); },
   bip() { tone({ f: 880, dur: 0.05, type: 'square', vol: 0.1 }); },
 };
 

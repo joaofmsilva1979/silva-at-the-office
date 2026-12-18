@@ -95,6 +95,7 @@ export const LEVELS = [
       [1, 120], [1, 440],
       [2, 80], [2, 220], [2, 470],
     ],
+    reams: [{ floor: 1, x: 250 }],
     boxes: [{ floor: 1, x: 400 }],
     enemies: [
       { type: 'pourriel', floor: 2, x: 140 },
@@ -129,6 +130,7 @@ export const LEVELS = [
       [1, 180], [1, 250], [1, 420],
       [2, 200], [2, 300], [2, 470],
     ],
+    reams: [{ floor: 0, x: 300 }],
     boxes: [{ floor: 2, x: 380 }],
     family: [
       { who: 'charlie', kind: 'floor', floor: 0, x: 140, delay: 1200, stay: 4200, say: 'Papa, Ding-Ding te copie ! Ouvre la trappe et recule.' },
@@ -177,6 +179,7 @@ export const LEVELS = [
       [1, 70], [1, 140], [1, 440],
       [0, 140], [0, 420],
     ],
+    reams: [{ floor: 2, x: 300 }],
     boxes: [{ floor: 1, x: 250 }],
     enemies: [
       { type: 'gobetout', floor: 2, x: 200, a: 90, b: 250 },
@@ -214,6 +217,7 @@ export const LEVELS = [
       [0, 60], [0, 230], [0, 380],
     ],
     // derrière l'arrivée de l'escalier : le lancer est un choix, pas un accident
+    reams: [{ floor: 1, x: 270 }],
     boxes: [{ floor: 2, x: 60 }],
     enemies: [
       // traverse le haut d'un mur à l'autre et livre 2 s à chaque bout ; on passe dans son dos
@@ -233,7 +237,7 @@ export const LEVELS = [
     floors: [760, 590, 420, 250],
     start: { floor: 0, x: 60 },
     stairs: [
-      { from: 0, bx: 440, tx: 320 },
+      { from: 0, bx: 320, tx: 440 },
       { from: 1, bx: 100, tx: 220 },
       { from: 2, bx: 60, tx: 200 },
     ],
@@ -253,6 +257,7 @@ export const LEVELS = [
       [0, 230], [0, 330],
     ],
     // lancé vers la gauche depuis la droite, il assomme Gobetout
+    reams: [{ floor: 0, x: 410 }],
     boxes: [{ floor: 1, x: 380 }],
     enemies: [
       { type: 'gobetout', floor: 1, x: 200, a: 150, b: 270 },

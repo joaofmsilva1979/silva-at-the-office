@@ -61,6 +61,18 @@ export function makeTextures(scene) {
   g.generateTexture('box', 56, 46);
   g.clear();
 
+  // ramette de papier (à lancer)
+  g.fillStyle(0xfffdf6);
+  g.lineStyle(3, COL.ink);
+  g.fillRoundedRect(2, 4, 40, 22, 3);
+  g.strokeRoundedRect(2, 4, 40, 22, 3);
+  g.fillStyle(0x4f8fd8);
+  g.fillRect(4, 11, 36, 8);
+  g.lineStyle(2, COL.ink);
+  g.lineBetween(4, 8, 40, 8);
+  g.generateTexture('ream', 44, 30);
+  g.clear();
+
   // cœur
   g.fillStyle(COL.red);
   g.lineStyle(3, COL.ink);

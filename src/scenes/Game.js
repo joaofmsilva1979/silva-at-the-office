@@ -8,6 +8,9 @@ import { COL, FONT, makeTextures, drawBackground, drawBuilding, drawDoor, drawIc
 
 const WALK = 150;
 const STAIR_TIME = 1000;
+const JUMP_T = 0.62;
+const JUMP_H = 95;
+const STUN = 4;
 const JOAO_SCALE = 0.52;
 const PAD_H = 186; // zone des boutons en bas
 const TOP_Y = 158; // bas du bandeau (+ ligne « j'écoute »)
@@ -94,10 +97,13 @@ export class Game extends Phaser.Scene {
     this.traps = (L.traps ?? []).map((t) => ({ ...t, y: L.floors[t.floor], open: 0, g: this.add.graphics().setDepth(5) }));
     this.traps.forEach((t) => this.drawTrap(t));
     this.boxes = L.boxes.map((b) => ({
-      floor: b.floor, x: b.x, vx: 0,
+      floor: b.floor, x: b.x, vx: 0, home: b.x,
       img: this.add.image(b.x, L.floors[b.floor] + 2, 'box').setOrigin(0.5, 1),
     }));
 
+    this.reams = (L.reams ?? []).map((r) => ({ ...r, taken: false, img: this.add.image(r.x, L.floors[r.floor] + 2, 'ream').setOrigin(0.5, 1).setDepth(3) }));
+    this.shots = [];
+    this.carryImg = this.add.image(0, 0, 'ream').setScale(0.7).setDepth(8).setVisible(false);
     this.enemies = L.enemies.map((e) => this.spawnEnemy(e));
     this.power = 0;
     this.espresso = null;
@@ -197,7 +203,7 @@ export class Game extends Phaser.Scene {
     const cy = py + (PAD_H - 10) / 2;
     if (voiceSupported) this.buildMic(this.sys.game.device.input.touch ? 318 : W - 64, cy);
     if (!this.sys.game.device.input.touch) {
-      this.add.text(W / 2 - 50, cy, '← → marcher\n↑ ↓ escaliers et portes\nfonce dans un carton pour le lancer', { fontFamily: FONT, fontSize: '19px', color: '#c9cbe0', align: 'center', lineSpacing: 8 }).setOrigin(0.5);
+      this.add.text(W / 2 - 50, cy, '← → marcher · ↑ ↓ escaliers, portes\n↑ ailleurs (ou espace) : sauter\n↓ avec une ramette : la lancer', { fontFamily: FONT, fontSize: '19px', color: '#c9cbe0', align: 'center', lineSpacing: 8 }).setOrigin(0.5);
       return;
     }
     const mk = (x, y, label, key) => {
@@ -237,6 +243,8 @@ export class Game extends Phaser.Scene {
       right: k.right.isDown || w.D.isDown || t.right || v.move > 0,
       up: k.up.isDown || w.W.isDown || t.up || pulse === 'up',
       down: k.down.isDown || w.S.isDown || t.down || pulse === 'down',
+      jump: k.space.isDown || pulse === 'jump',
+      throw: pulse === 'throw',
     };
   }
 
@@ -247,6 +255,7 @@ export class Game extends Phaser.Scene {
     const v = this.voice;
     if (cmd === 'left' || cmd === 'right') { v.goal = null; v.move = cmd === 'left' ? -1 : 1; }
     else if (cmd === 'stop') { v.goal = null; v.move = 0; }
+    else if (cmd === 'jump' || cmd === 'throw') v.pulse = cmd;
     else v.goal = cmd;
   }
 
@@ -291,6 +300,8 @@ export class Game extends Phaser.Scene {
     }
     if (!this.ended) this.updatePlayer(dt);
     this.updateBoxes(dt);
+    this.updateShots(dt);
+    if (this.player.carry) this.carryImg.setPosition(this.player.x, this.player.spr.y - 240 * this.joaoScale - 16);
     this.enemies.forEach((e) => this.updateEnemy(e, dt));
     if (!this.ended) this.checkPickups();
     if (!this.ended) this.updateFamily();
@@ -321,11 +332,36 @@ export class Game extends Phaser.Scene {
         if (p.x !== x0) this.playerVx = Math.sign(vx);
         this.tryKick(p);
       }
+      if (p.jump) {
+        p.jump.t += dt;
+        const k = Math.min(1, p.jump.t / JUMP_T);
+        p.lift = Math.sin(k * Math.PI) * JUMP_H * this.sk;
+        p.spr.setTexture('joao_eureka').setFlipX(p.dir < 0);
+        if (k >= 1) { p.jump = null; p.lift = 0; this.land(p); }
+        p.spr.setPosition(p.x, p.y + 4 - p.lift);
+        return;
+      }
       this.animateWalk(dt, !!vx);
 
       const s = inp.up
         ? L.stairs.find((s) => s.from === p.floor && Math.abs(p.x - s.bx) < 20)
         : inp.down ? L.stairs.find((s) => s.from + 1 === p.floor && Math.abs(p.x - s.tx) < 20) : null;
+      // ▲ loin d'un escalier, d'une porte ou de l'ascenseur : João saute
+      const nearDoor = L.doors.some((d) => d.floor === p.floor && Math.abs(p.x - d.x) < 22);
+      if (!s && !this.doorLock && ((inp.up && !nearDoor) || inp.jump)) {
+        this.doorLock = true;
+        p.jump = { t: 0 };
+        sfx.jump();
+        this.tip('jump', 'Hop ! Retombe sur un ennui : il est sonné 4 s.');
+        return;
+      }
+      // ▼ en portant une ramette (et pas devant un escalier, une trappe ou une porte) : João la lance
+      const nearTrap = this.traps.some((t) => t.floor === p.floor && Math.abs(p.x - t.x) < 30);
+      if (p.carry && !s && !this.doorLock && ((inp.down && !nearDoor && !nearTrap) || inp.throw)) {
+        this.doorLock = true;
+        this.throwReam(p);
+        return;
+      }
       const trap = !s && inp.down && !this.doorLock && this.traps.find((t) => t.floor === p.floor && Math.abs(p.x - t.x) < 30);
       if (s) {
         this.enterStairs(p, s, inp.up);
@@ -333,7 +369,7 @@ export class Game extends Phaser.Scene {
       } else if (trap) {
         if (trap.open <= 0) this.openTrap(trap);
         this.doorLock = true;
-      } else if (!(inp.up || inp.down)) {
+      } else if (!(inp.up || inp.down || inp.jump || inp.throw)) {
         this.doorLock = false;
       } else if (!this.doorLock) {
         // sans ce verrou, garder ↑ appuyé renverrait João de porte en porte en boucle
@@ -414,6 +450,11 @@ export class Game extends Phaser.Scene {
         b.x = Phaser.Math.Clamp(b.x, MIN_X, MAX_X);
         b.vx = 0;
         this.cameras.main.shake(90, 0.004);
+        // il revient à sa place : un carton gâché ne doit jamais bloquer le niveau
+        this.time.delayedCall(1500, () => this.tweens.add({
+          targets: b.img, alpha: 0, duration: 250,
+          onComplete: () => { b.x = b.home; b.img.x = b.x; this.tweens.add({ targets: b.img, alpha: 1, duration: 250 }); },
+        }));
       }
       b.img.x = b.x;
       for (const e of this.enemies) {
@@ -423,8 +464,69 @@ export class Game extends Phaser.Scene {
     }
   }
 
+  // retombée du saut : l'ennui sous João est sonné (il ne bouge plus et ne fait plus mal)
+  land(p) {
+    for (const e of this.enemies) {
+      if (e.out || e.trapped || e.stun > 0 || e.floor !== p.floor || e.state !== 'walk') continue;
+      if (Math.abs(e.x - p.x) > 40) continue;
+      this.stunEnemy(e);
+    }
+  }
+
+  stunEnemy(e) {
+    {
+      e.stun = STUN;
+      e.stars = this.add.text(e.x, e.y - 95 * this.sk, '★ ★', { fontFamily: FONT, fontSize: '22px', color: '#f2b84b', stroke: '#3a1f2b', strokeThickness: 4 }).setOrigin(0.5).setDepth(40);
+      this.score += 100;
+      sfx.bonk();
+      const pts = this.add.text(e.x, e.y - 130 * this.sk, '+100', { fontFamily: FONT, fontSize: '20px', fontStyle: 'bold', color: '#f2b84b' }).setOrigin(0.5).setDepth(40);
+      this.tweens.add({ targets: pts, y: pts.y - 40, alpha: 0, duration: 800, onComplete: () => pts.destroy() });
+      this.refreshHud();
+    }
+  }
+
+  // ---------- ramettes ----------
+  throwReam(p) {
+    const r = p.carry;
+    p.carry = null;
+    this.carryImg.setVisible(false);
+    sfx.kick();
+    const img = this.add.image(p.x + p.dir * 20, p.y - 60 * this.sk, 'ream').setDepth(8);
+    this.shots.push({ r, img, x: img.x, floor: p.floor, vx: 480 * p.dir });
+  }
+
+  updateShots(dt) {
+    for (const sh of this.shots) {
+      if (sh.done) continue;
+      sh.x += sh.vx * dt;
+      sh.img.setPosition(sh.x, sh.img.y).setAngle(sh.img.angle + sh.vx * dt * 1.5);
+      const e = this.enemies.find((e) => !e.out && !e.trapped && !(e.stun > 0) && e.state === 'walk' && e.waitFloor == null && e.floor === sh.floor && Math.abs(e.x - sh.x) < 34);
+      if (e) this.stunEnemy(e);
+      if (e || sh.x < MIN_X - 20 || sh.x > MAX_X + 20) {
+        sh.done = true;
+        this.paperBurst(sh.x, sh.img.y);
+        sh.img.destroy();
+        // la ramette réapparaît à sa place : on peut toujours en relancer une
+        this.time.delayedCall(5000, () => {
+          sh.r.taken = false;
+          sh.r.img.setVisible(true).setScale(0);
+          this.tweens.add({ targets: sh.r.img, scale: 1, duration: 300, ease: 'Back.out' });
+        });
+      }
+    }
+    this.shots = this.shots.filter((sh) => !sh.done);
+  }
+
+  paperBurst(x, y) {
+    for (let i = 0; i < 6; i++) {
+      const r = this.add.rectangle(x, y, 12, 15, 0xfffdf6).setStrokeStyle(2, COL.ink).setDepth(9);
+      this.tweens.add({ targets: r, x: x + Phaser.Math.Between(-70, 70), y: y + Phaser.Math.Between(-60, 40), angle: Phaser.Math.Between(-200, 200), alpha: 0, duration: 700, onComplete: () => r.destroy() });
+    }
+  }
+
   knockOut(e) {
     e.out = true;
+    e.stars?.destroy(); e.stars = null;
     this.score += 500;
     sfx.ko();
     const pts = this.add.text(e.x, e.y - 80, '+500', { fontFamily: FONT, fontSize: '22px', fontStyle: 'bold', color: '#f2b84b' }).setOrigin(0.5);
@@ -450,6 +552,13 @@ export class Game extends Phaser.Scene {
       return;
     }
     if (e.trapped) return;
+    if (e.stun > 0) {
+      e.stun -= dt;
+      e.stars.setPosition(e.x, e.y - 95 * this.sk).setAngle(e.stun * 140);
+      e.spr.setAngle(Math.sin(e.stun * 12) * 8);
+      if (e.stun <= 0) { e.stars.destroy(); e.stars = null; e.spr.setAngle(0); }
+      return;
+    }
     e.t += dt;
     const def = e.def;
     if (e.state === 'stairs') {
@@ -946,6 +1055,16 @@ export class Game extends Phaser.Scene {
       this.tipBox?.destroy(); this.tipBox = null;
       this.tip('espresso', 'Double espresso ! 6 secondes : tu fonces et tu assommes les ennuis.');
     }
+    for (const r of this.reams) {
+      if (r.taken || p.carry || r.floor !== p.floor || p.state !== 'walk' || Math.abs(r.x - p.x) > 26) continue;
+      r.taken = true;
+      p.carry = r;
+      r.img.setVisible(false);
+      this.carryImg.setVisible(true);
+      sfx.bip();
+      this.tipBox?.destroy(); this.tipBox = null;
+      this.tip('ream', 'Une ramette ! ▼ pour la lancer : l’ennui touché est sonné 4 s.');
+    }
     for (const c of this.cups) {
       if (c.taken || c.hidden || c.floor !== p.floor || p.state !== 'walk') continue;
       if (Math.abs(c.x - p.x) < 26) {
@@ -963,9 +1082,9 @@ export class Game extends Phaser.Scene {
 
   checkHits() {
     const p = this.player;
-    if (p.state === 'door') return;
+    if (p.state === 'door' || p.jump) return;
     for (const e of this.enemies) {
-      if (e.out || e.trapped || e.waitFloor != null) continue;
+      if (e.out || e.trapped || e.stun > 0 || e.waitFloor != null) continue;
       if (Math.abs(e.x - p.x) < 28 && Math.abs(e.y - p.y) < 40) {
         if (this.power > 0) this.knockOut(e);
         else return this.hurt();
