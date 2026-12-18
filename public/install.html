@@ -3,8 +3,19 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Installer Silva @ the office</title>
+  <title>Silva @ the office</title>
+  <!-- iPhone : « Sur l'écran d'accueil » depuis cette page doit donner la même icône et le même nom que le jeu -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Silva @ the office" />
+  <meta name="theme-color" content="#172040" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
   <link rel="icon" href="icons/icon-192.png" />
+  <script>
+    // ouverte depuis l'écran d'accueil, cette page envoie directement au jeu
+    if (navigator.standalone || matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches) location.replace('./');
+  </script>
   <style>
     :root { --navy: #172040; --cream: #fff6e6; --gold: #f2b84b; --ink: #3a1f2b; }
     * { box-sizing: border-box; }
