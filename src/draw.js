@@ -72,7 +72,7 @@ export function makeTextures(scene) {
   g.destroy();
 }
 
-export function drawBackground(scene) {
+export function drawBackground(scene, moon = true) {
   const W = GW, H = GH; // taille du monde, pas du canevas (qui est ×Z)
   const g = scene.add.graphics();
   g.fillGradientStyle(COL.night1, COL.night1, COL.night2, COL.night2, 1);
@@ -86,7 +86,8 @@ export function drawBackground(scene) {
     for (let y = H - h + 10; y < H - 10; y += 18) for (let xx = x + 8; xx < x + w - 8; xx += 14)
       if (rnd.frac() < 0.35) { g.fillStyle(COL.gold, rnd.realInRange(0.35, 0.9)); g.fillRect(xx, y, 6, 8); }
   }
-  // lune
+  // lune (pas en jeu : elle passait derrière le bandeau)
+  if (!moon) return g;
   g.fillStyle(0xfff1c9, 0.9);
   g.fillCircle(W - 70, 130, 26);
   g.fillStyle(COL.night1, 1);

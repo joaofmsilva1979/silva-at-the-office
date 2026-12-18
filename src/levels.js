@@ -5,8 +5,24 @@ export const W = 540;
 export function measureH() {
   const box = document.getElementById('game');
   const ratio = box && box.clientWidth ? box.clientHeight / box.clientWidth : 16 / 9;
-  return Math.max(960, Math.min(1240, Math.round(W * ratio)));
+  return Math.max(960, Math.min(1400, Math.round(W * ratio)));
 }
+// Marges système (encoche, Dynamic Island, barre d'accueil) lues auprès du navigateur, en unités du jeu
+export const SAFE = { top: 0, bottom: 0 };
+export function measureSafe() {
+  const d = document.createElement('div');
+  d.style.cssText = 'position:fixed;left:0;top:0;visibility:hidden;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)';
+  document.body.appendChild(d);
+  const cs = getComputedStyle(d);
+  const box = document.getElementById('game');
+  const k = box && box.clientWidth ? W / box.clientWidth : 1;
+  const top = Math.round((parseFloat(cs.paddingTop) || 0) * k), bottom = Math.round((parseFloat(cs.paddingBottom) || 0) * k);
+  d.remove();
+  const changed = top !== SAFE.top || bottom !== SAFE.bottom;
+  SAFE.top = top; SAFE.bottom = bottom;
+  return changed;
+}
+measureSafe();
 // `let` exporté : les scènes voient la nouvelle valeur quand l'écran change de taille (voir main.js)
 export let H = measureH();
 export let OY = Math.round((H - 960) / 2);

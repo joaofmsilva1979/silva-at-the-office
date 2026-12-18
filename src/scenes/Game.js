@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { LEVELS, W, H, OY, Z, MIN_X, MAX_X } from '../levels.js';
+import { LEVELS, W, H, OY, Z, SAFE, MIN_X, MAX_X } from '../levels.js';
 import { sfx, isMuted, toggleMute } from '../sfx.js';
 import { voiceSupported, voiceOn, toggleVoice, bindVoice } from '../voice.js';
 import { COL, FONT, makeTextures, drawBackground, drawBuilding, drawDoor, drawIcon } from '../draw.js';
@@ -30,9 +30,11 @@ export class Game extends Phaser.Scene {
     const base = LEVELS[this.levelIndex];
     // Les plans sont dessinés pour 960 de haut ; l'immeuble est étiré pour occuper tout l'espace
     // entre le bandeau (haut) et les boutons (bas), quelle que soit la forme du téléphone.
-    const bottom = H - PAD_H - 34;
+    this.topY = TOP_Y + SAFE.top;
+    this.padTop = H - PAD_H - SAFE.bottom;
+    const bottom = this.padTop - 34;
     const baseGap = base.floors[0] - base.floors[1];
-    const gap = Math.min(330, (bottom - TOP_Y) / base.floors.length);
+    const gap = Math.min(330, (bottom - this.topY) / base.floors.length);
     this.k = gap / baseGap;
     this.sk = Phaser.Math.Clamp(this.k, 0.9, 1.25);
     this.joaoScale = JOAO_SCALE * this.sk;
@@ -40,7 +42,7 @@ export class Game extends Phaser.Scene {
     const L = this.L;
     this.cameras.main.setZoom(Z).centerOn(W / 2, H / 2);
     makeTextures(this);
-    drawBackground(this);
+    drawBackground(this, false);
     drawBuilding(this, L);
     L.doors.forEach((d) => drawDoor(this, d, L.floors[d.floor]));
 
@@ -86,7 +88,10 @@ export class Game extends Phaser.Scene {
     this.touch = { left: false, right: false, up: false, down: false };
     this.voice = { move: 0, goal: null, pulse: null };
     bindVoice((c) => this.onVoice(c), (t) => this.voiceText?.setText(t));
+    // le bandeau descend sous l'encoche / la Dynamic Island
+    const n0 = this.children.list.length;
     this.buildHud();
+    this.children.list.slice(n0).forEach((o) => { o.y += SAFE.top; });
     this.buildTouchPad();
 
     this.cameras.main.fadeIn(350, 23, 32, 64);
@@ -146,7 +151,7 @@ export class Game extends Phaser.Scene {
     this.input.addPointer(3);
     const pad = this.add.graphics();
     pad.fillStyle(0x0d1226, 0.55);
-    const py = H - PAD_H;
+    const py = this.padTop;
     pad.fillRoundedRect(12, py, W - 24, PAD_H - 10, 26);
     const cy = py + (PAD_H - 10) / 2;
     if (voiceSupported) this.buildMic(this.sys.game.device.input.touch ? 318 : W - 64, cy);
@@ -487,13 +492,13 @@ export class Game extends Phaser.Scene {
     if (seen[key] || this.tipBox) return;
     seen[key] = true;
     this.registry.set('tips', seen);
-    const t = this.add.text(W / 2, TOP_Y + 4, text, {
+    const t = this.add.text(W / 2, this.topY + 4, text, {
       fontFamily: FONT, fontSize: '21px', fontStyle: 'bold', color: '#172040', backgroundColor: '#f2b84b',
       padding: { x: 16, y: 10 }, align: 'center', wordWrap: { width: W - 80 },
     }).setOrigin(0.5).setDepth(90).setAlpha(0);
     this.tipBox = t;
     sfx.bip();
-    this.tweens.add({ targets: t, alpha: 1, y: TOP_Y + 14, duration: 220 });
+    this.tweens.add({ targets: t, alpha: 1, y: this.topY + 14, duration: 220 });
     this.time.delayedCall(2600, () => this.tweens.add({ targets: t, alpha: 0, duration: 300, onComplete: () => { t.destroy(); this.tipBox = null; } }));
   }
 

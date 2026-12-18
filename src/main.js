@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { Title } from './scenes/Title.js';
 import { Game } from './scenes/Game.js';
-import { W, H, Z, measureH, setH } from './levels.js';
+import { W, H, Z, SAFE, measureH, setH, measureSafe } from './levels.js';
 
 // Tous les textes sont rendus à la résolution du canevas (Z), sinon ils restent flous malgré le zoom.
 const factoryText = Phaser.GameObjects.GameObjectFactory.prototype.text;
@@ -41,9 +41,9 @@ function refit() {
   clearTimeout(fitTimer);
   fitTimer = setTimeout(() => {
     const g = window.jeu, h = measureH();
-    if (Math.abs(h - H) < 6) return;
-    setH(h);
-    g.scale.setGameSize(W * Z, H * Z);
+    const safeChanged = measureSafe();
+    if (Math.abs(h - H) < 2 && !safeChanged) return;
+    if (Math.abs(h - H) >= 2) { setH(h); g.scale.setGameSize(W * Z, H * Z); }
     g.scene.getScenes(true).forEach((s) => { if (s.sys.settings.key !== 'Boot') s.scene.restart(s.sys.settings.data); });
   }, 120);
 }
@@ -51,3 +51,5 @@ window.addEventListener('resize', refit);
 window.addEventListener('orientationchange', refit);
 window.addEventListener('pageshow', refit);
 [300, 1000].forEach((ms) => setTimeout(refit, ms));
+
+window.jeu.safe = SAFE; // inspection et tests (simuler l'encoche)
