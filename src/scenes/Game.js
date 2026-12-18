@@ -17,6 +17,7 @@ const ENEMY = {
   gobetout: { tex: 'gobetout_profil', scale: 0.36, speed: 58, brain: 'patrol' },
   dingding: { tex: 'dingding_face', scale: 0.3, speed: 100, brain: 'mimic' },
   bourrage: { tex: 'bourrage_profil', scale: 0.42, speed: 72, brain: 'rush' },
+  accuse: { tex: 'accuse_profil', scale: 0.36, speed: 130, brain: 'cart' },
 };
 
 export class Game extends Phaser.Scene {
@@ -54,6 +55,8 @@ export class Game extends Phaser.Scene {
     drawBackground(this, false, L.time);
     drawBuilding(this, L);
     L.doors.forEach((d) => drawDoor(this, d, L.floors[d.floor]));
+    this.exit = L.exit ? this.buildExit(L.exit) : null;
+    this.exitDone = false;
 
     this.cups = L.cups.map(([f, x], i) => {
       const y = L.floors[f];
@@ -130,6 +133,7 @@ export class Game extends Phaser.Scene {
       zzz = this.add.text(e.x + 30, y - 95, 'z z z', { fontFamily: FONT, fontSize: '20px', fontStyle: 'bold', color: '#c9cbe0' }).setOrigin(0.5).setDepth(20);
       this.tweens.add({ targets: zzz, y: y - 110, alpha: 0.4, duration: 700, yoyo: true, repeat: -1 });
     }
+    if (def.brain === 'cart') { e = { a: MIN_X + 20, b: MAX_X - 20, ...e }; }
     return { ...e, home: e.x, def, speed: speed * this.slow, y, dir: 1, state: 'walk', st: null, spr, t: Math.random() * 10, out: false, sleep, zzz, scale };
   }
 
@@ -239,6 +243,7 @@ export class Game extends Phaser.Scene {
     if (goal === 'up') {
       L.stairs.filter((s) => s.from === p.floor).forEach((s) => opts.push({ x: s.bx, key: 'up' }));
       L.doors.filter((d) => d.floor === p.floor && doorTo(d).floor > p.floor).forEach((d) => opts.push({ x: d.x, key: 'up' }));
+      if (this.exit?.open && this.exit.floor === p.floor) opts.push({ x: this.exit.x, key: 'up' });
     } else if (goal === 'down') {
       L.stairs.filter((s) => s.from + 1 === p.floor).forEach((s) => opts.push({ x: s.tx, key: 'down' }));
       L.doors.filter((d) => d.floor === p.floor && doorTo(d).floor < p.floor).forEach((d) => opts.push({ x: d.x, key: 'down' }));
@@ -277,7 +282,7 @@ export class Game extends Phaser.Scene {
     if (!this.ended) this.updateFamily();
     this.updatePower(dtMs / 1000);
     this.updateTraps(dt);
-    if (!this.ended && (this.diff.tips || this.traps.length || this.family.length || this.deaths || this.enemies.some((e) => e.def.brain === 'rush'))) this.checkTips();
+    if (!this.ended && (this.diff.tips || this.exit || this.traps.length || this.family.length || this.deaths || this.enemies.some((e) => e.def.brain === 'rush'))) this.checkTips();
     if (!this.ended && this.invuln <= 0) this.checkHits();
   }
 
@@ -289,6 +294,7 @@ export class Game extends Phaser.Scene {
       this.advanceStairs(p, dt, STAIR_TIME);
       this.animateWalk(dt, true);
     } else if (p.state === 'walk') {
+      if (inp.up && this.exit?.open && p.floor === this.exit.floor && Math.abs(p.x - this.exit.x) < 30) return this.enterExit();
       let vx = 0;
       const walk = this.power > 0 ? WALK * 1.5 : WALK;
       if (inp.left) vx = -walk;
@@ -447,6 +453,19 @@ export class Game extends Phaser.Scene {
         if (nx !== e.x) { e.dir = v; e.x = nx; e.moving = true; }
       }
       if (e.moving && !was && this.time.now - (e.dingAt ?? 0) > 500) { sfx.ding(); e.dingAt = this.time.now; }
+    } else if (def.brain === 'cart') {
+      // Accusé file d'un mur à l'autre, tout droit, et s'arrête 2 s à chaque bout pour « livrer »
+      if (e.pause > 0) {
+        e.pause -= dt;
+        if (e.pause <= 0) e.dir = -e.dir;
+      } else {
+        e.x += e.dir * e.speed * dt;
+        if ((e.dir > 0 && e.x >= e.b) || (e.dir < 0 && e.x <= e.a)) {
+          e.x = e.dir > 0 ? e.b : e.a;
+          e.pause = 2;
+          this.deliver(e);
+        }
+      }
     } else if (def.brain === 'rush') {
       // Bourrage fonce sur João à son étage ; ailleurs, il rentre lentement à sa place
       const p = this.player;
@@ -493,6 +512,67 @@ export class Game extends Phaser.Scene {
     this.tweens.add({
       targets: r, x: r.x - e.dir * Phaser.Math.Between(30, 70), y: e.y - 4, angle: Phaser.Math.Between(-200, 200), alpha: 0,
       duration: 700, onComplete: () => r.destroy(),
+    });
+  }
+
+  // enveloppes qui s'envolent quand Accusé livre (décor)
+  deliver(e) {
+    sfx.stamp();
+    for (let i = 0; i < 3; i++) {
+      const r = this.add.rectangle(e.x, e.y - 60 * this.sk, 18, 12, COL.cream).setStrokeStyle(2, COL.ink).setDepth(4);
+      this.tweens.add({
+        targets: r, x: r.x - e.dir * Phaser.Math.Between(20, 60), y: r.y - Phaser.Math.Between(30, 70), angle: Phaser.Math.Between(-90, 90), alpha: 0,
+        delay: i * 250, duration: 800, onComplete: () => r.destroy(),
+      });
+    }
+  }
+
+  // ---------- ascenseur de sortie ----------
+  // Éteint tant qu'il reste un café ; le dernier l'ouvre, Eugénie et Charlie attendent João dedans.
+  buildExit(ex) {
+    const y = this.L.floors[ex.floor];
+    const w = 84, h = Math.round(140 * this.sk), top = y - h;
+    const g = this.add.graphics();
+    g.fillStyle(0xffd98a, 1); g.fillRect(ex.x - w / 2, top, w, h);
+    g.lineStyle(6, COL.ink, 1); g.strokeRect(ex.x - w / 2 - 3, top - 3, w + 6, h + 3);
+    g.fillStyle(COL.ink, 1); g.fillRoundedRect(ex.x - 26, top - 36, 52, 26, 8);
+    const light = this.add.circle(ex.x, top - 23, 8, 0xe0453a);
+    const fam = ['eugenie', 'charlie'].map((who, i) => this.add.image(ex.x + (i ? 20 : -18), y + 2, `${who}_0`)
+      .setOrigin(0.5, 1).setScale(this.joaoScale * (i ? 0.62 : 0.78)).setAlpha(0));
+    const door = (x, ox) => this.add.rectangle(x, y, w / 2, h, 0x9aa0bf).setOrigin(ox, 1).setStrokeStyle(3, COL.ink);
+    return { ...ex, y, w, h, top, light, fam, doorL: door(ex.x - w / 2, 0), doorR: door(ex.x + w / 2, 1), open: false };
+  }
+
+  openExit() {
+    const ex = this.exit;
+    ex.open = true;
+    ex.light.setFillStyle(0x4cc36b);
+    sfx.ding();
+    this.tweens.add({ targets: [ex.doorL, ex.doorR], scaleX: 0.08, duration: 600, ease: 'Quad.out' });
+    this.tweens.add({ targets: ex.fam, alpha: 1, delay: 250, duration: 400 });
+    ex.arrow = this.add.text(ex.x, ex.top - 66, '▼', { fontFamily: FONT, fontSize: '30px', color: '#f2b84b', stroke: '#3a1f2b', strokeThickness: 6 }).setOrigin(0.5).setDepth(20);
+    this.tweens.add({ targets: ex.arrow, y: ex.arrow.y + 10, duration: 400, yoyo: true, repeat: -1 });
+    this.tipBox?.destroy(); this.tipBox = null;
+    this.tip('exit', 'Ding ! L’ascenseur est ouvert : entre avec ▲');
+  }
+
+  enterExit() {
+    const ex = this.exit, p = this.player;
+    this.ended = true;
+    this.exitDone = true;
+    p.state = 'exit';
+    ex.arrow?.destroy();
+    this.tweens.add({
+      targets: p.spr, x: ex.x, duration: 300,
+      onComplete: () => {
+        p.spr.setTexture('joao_cafe').setFlipX(false).setAlpha(1);
+        sfx.win();
+        this.time.delayedCall(700, () => {
+          ex.doorL.setDepth(10); ex.doorR.setDepth(10);
+          sfx.door();
+          this.tweens.add({ targets: [ex.doorL, ex.doorR], scaleX: 1, duration: 700, ease: 'Quad.in', onComplete: () => { sfx.ding(); this.win(); } });
+        });
+      },
     });
   }
 
@@ -716,6 +796,7 @@ export class Game extends Phaser.Scene {
     if (this.time.now - this.startedAt < 900) return;
     if (this.deaths > 0 && this.assist > 0) this.tip('assist', 'Les ennuis ralentissent un peu. Tu vas y arriver !');
     if (this.enemies.some((e) => e.def.brain === 'rush' && !e.out && e.floor === p.floor)) this.tip('rush', 'Bourrage fonce sur toi, mais ne prend jamais l’escalier : change d’étage !');
+    if (this.enemies.some((e) => e.def.brain === 'cart' && !e.out && e.floor === p.floor)) this.tip('cart', 'Accusé livre d’un mur à l’autre et s’arrête 2 s au bout : passe dans son dos !');
     if (this.enemies.some((e) => e.def.brain === 'mimic' && !e.out)) this.tip('ding', 'Ding-Ding copie tes pas : quand tu avances, il avance !');
     if (this.traps.some((t) => t.floor === p.floor && Math.abs(p.x - t.x) < 90)) this.tip('trap', 'Ouvre la trappe (▼) devant un ennui : il tombe dedans et tu passes par-dessus !');
     if (!this.diff.tips) return;
@@ -749,7 +830,7 @@ export class Game extends Phaser.Scene {
         c.steam.destroy();
         this.tweens.add({ targets: c.cup, y: c.cup.y - 60, scale: 1.5, alpha: 0, duration: 380, ease: 'Back.out' });
         this.refreshHud();
-        if (this.taken === this.cups.length) this.win();
+        if (this.taken === this.cups.length) { if (this.exit) this.openExit(); else this.win(); }
       }
     }
   }
@@ -796,9 +877,11 @@ export class Game extends Phaser.Scene {
     stopMusic();
     if (this.deaths === 0) bumpAssist(-1);
     const p = this.player;
-    p.spr.setTexture('joao_cafe').setFlipX(false).setAlpha(1);
-    sfx.win();
-    this.tweens.add({ targets: p.spr, y: p.spr.y - 24, duration: 260, yoyo: true, repeat: 2, ease: 'Quad.out' });
+    if (!this.exitDone) {
+      p.spr.setTexture('joao_cafe').setFlipX(false).setAlpha(1);
+      sfx.win();
+      this.tweens.add({ targets: p.spr, y: p.spr.y - 24, duration: 260, yoyo: true, repeat: 2, ease: 'Quad.out' });
+    }
     this.time.delayedCall(1300, () => {
       const next = LEVELS[this.levelIndex + 1];
       const debut = this.registry.get('runStart') ?? Date.now();

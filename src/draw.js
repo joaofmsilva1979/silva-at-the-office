@@ -121,8 +121,15 @@ export function drawBuilding(scene, L) {
   // murs intérieurs par étage, avec grandes baies vitrées
   for (let i = 0; i < n; i++) {
     const gap = room(i), top = F[i] - gap + 18;
-    g.fillStyle(COL.wall, 0.16);
+    g.fillStyle(COL.wall, L.time === 'night' ? 0.07 : 0.16);
     g.fillRect(x0, top, x1 - x0, gap - 18);
+    // la nuit, bureaux éteints : seule une lampe de bureau par étage reste allumée
+    if (L.time === 'night') {
+      const lx = [250, 410, 200, 330][i % 4], ly = F[i] - 70;
+      g.fillStyle(0xffd98a, 0.16); g.fillTriangle(lx - 8, ly, lx + 8, ly, lx + 46, F[i]); g.fillTriangle(lx - 8, ly, lx + 46, F[i], lx - 46, F[i]);
+      g.fillStyle(COL.ink, 1); g.fillRect(lx - 2, ly, 4, 70); g.fillTriangle(lx - 12, ly + 4, lx + 12, ly + 4, lx, ly - 10);
+      g.fillStyle(0xffd98a, 1); g.fillCircle(lx, ly + 4, 4);
+    }
     const wh = Math.max(30, Math.min(96, gap - 70));
     for (let x = 60; x < x1 - 100; x += 160) {
       g.lineStyle(3, COL.ink, 0.5);

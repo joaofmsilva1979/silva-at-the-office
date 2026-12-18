@@ -185,4 +185,42 @@ export const LEVELS = [
       { type: 'pourriel', floor: 0, x: 70, waitFloor: 0 },
     ],
   },
+  {
+    num: 5,
+    name: 'Dernier courrier',
+    time: 'night',
+    // Nouveautés : Accusé (chariot du courrier) et l'ascenseur de sortie. 3 grands étages, départ au centre,
+    // aller-retour : Ding-Ding barre le bas, on y revient par l'escalier de droite jusqu'à l'ascenseur.
+    difficulty: { chaseSpeed: 52, patrolSpeed: 50, keepCups: true, tips: false, wakeAfter: 5000 },
+    floors: [740, 500, 260],
+    start: { floor: 1, x: 250 },
+    stairs: [
+      { from: 0, bx: 420, tx: 300 },
+      { from: 1, bx: 200, tx: 110 },
+    ],
+    doors: [
+      { id: 'A', floor: 1, x: 60, to: 'B' },
+      { id: 'B', floor: 0, x: 130, to: 'A' },
+    ],
+    traps: [{ floor: 2, x: 300 }],
+    exit: { floor: 0, x: 470 },
+    family: [
+      { who: 'charlie', kind: 'floor', floor: 1, x: 340, delay: 800, stay: 3800, say: 'Papa, le dernier café allume l’ascenseur !' },
+      { who: 'eugenie', kind: 'window', floor: 2, x: 400, say: 'Un dernier pour la route !', gift: 'espresso' },
+    ],
+    cups: [
+      [2, 220], [2, 330], [2, 420],
+      [1, 110], [1, 360], [1, 420],
+      [0, 60], [0, 230], [0, 380],
+    ],
+    // derrière l'arrivée de l'escalier : le lancer est un choix, pas un accident
+    boxes: [{ floor: 2, x: 60 }],
+    enemies: [
+      // traverse le haut d'un mur à l'autre et livre 2 s à chaque bout ; on passe dans son dos
+      { type: 'accuse', floor: 2, x: 160, a: 160, b: 470 },
+      // copie João ; garde le milieu du bas : par la porte B à gauche, par l'escalier à droite
+      { type: 'dingding', floor: 0, x: 260, a: 170, b: 330 },
+      { type: 'pourriel', floor: 1, x: 480 },
+    ],
+  },
 ];
