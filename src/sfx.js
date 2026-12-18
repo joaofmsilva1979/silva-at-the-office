@@ -89,5 +89,7 @@ export const sfx = {
     tone({ f: 1319, dur: 0.5, type: 'triangle', vol: 0.18, at: 0.5, vib: 6 });
   },
   start() { [392, 523, 659].forEach((f, i) => tone({ f, dur: 0.1, type: 'square', vol: 0.15, at: i * 0.08 })); },
+  trapOpen() { tone({ f: 520, to: 180, dur: 0.18, type: 'square', vol: 0.18 }); noise({ dur: 0.08, from: 3000, to: 800, vol: 0.2 }); },
+  trapped() { [660, 520, 390].forEach((f, i) => tone({ f, dur: 0.12, type: 'triangle', vol: 0.22, at: i * 0.09 })); },
   bip() { tone({ f: 880, dur: 0.05, type: 'square', vol: 0.1 }); },
 };

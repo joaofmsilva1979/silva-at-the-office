@@ -1,11 +1,16 @@
 // Plans originaux. Monde vertical 540×960 (smartphone en portrait) ; floors = surface du sol, de bas en haut.
 // La hauteur suit la forme de l'écran (iPhone récent ≈ 540×1170) pour remplir l'écran sans bandes vides ;
 // les plans restent dessinés pour 960 et sont centrés verticalement avec OY.
-const box = document.getElementById('game');
-const ratio = box && box.clientWidth ? box.clientHeight / box.clientWidth : 16 / 9;
 export const W = 540;
-export const H = Math.max(960, Math.min(1240, Math.round(W * ratio)));
-export const OY = Math.round((H - 960) / 2);
+export function measureH() {
+  const box = document.getElementById('game');
+  const ratio = box && box.clientWidth ? box.clientHeight / box.clientWidth : 16 / 9;
+  return Math.max(960, Math.min(1240, Math.round(W * ratio)));
+}
+// `let` exporté : les scènes voient la nouvelle valeur quand l'écran change de taille (voir main.js)
+export let H = measureH();
+export let OY = Math.round((H - 960) / 2);
+export function setH(h) { H = h; OY = Math.round((H - 960) / 2); }
 // Rendu en double résolution : sinon l'écran Retina agrandit un canevas de 540 px et tout devient flou.
 export const Z = 2;
 export const MIN_X = 52, MAX_X = 488;
@@ -38,6 +43,39 @@ export const LEVELS = [
       { type: 'pourriel', floor: 2, x: 400 },
       // s'arrête avant le palier de l'escalier : arriver en haut ne doit pas être un piège
       { type: 'gobetout', floor: 1, x: 380, a: 250, b: 420 },
+    ],
+  },
+  {
+    num: 2,
+    name: 'La trappe',
+    // Une seule nouveauté : la trappe piège (GDD §5). Un cran plus rapide que le niveau 1.
+    difficulty: { chaseSpeed: 52, patrolSpeed: 52, keepCups: true, tips: false, wakeAfter: 2000 },
+    floors: [740, 520, 300],
+    start: { floor: 0, x: 60 },
+    // escaliers inversés par rapport au niveau 1 pour changer les trajets
+    stairs: [
+      { from: 0, bx: 210, tx: 70 },
+      { from: 1, bx: 330, tx: 470 },
+    ],
+    doors: [
+      { id: 'A', floor: 0, x: 400, to: 'B' },
+      { id: 'B', floor: 2, x: 300, to: 'A' },
+    ],
+    // ▼ sur la plaque ouvre la trappe 4 s ; un ennemi qui passe dessus reste coincé
+    traps: [
+      { floor: 2, x: 385 },
+      { floor: 1, x: 200 },
+    ],
+    cups: [
+      [0, 140], [0, 300], [0, 480],
+      [1, 120], [1, 440],
+      [2, 80], [2, 220], [2, 470],
+    ],
+    boxes: [{ floor: 1, x: 400 }],
+    enemies: [
+      { type: 'pourriel', floor: 2, x: 140 },
+      // sa ronde passe au-dessus de la trappe 2 : c'est là qu'on apprend à le piéger
+      { type: 'gobetout', floor: 1, x: 150, a: 140, b: 270 },
     ],
   },
 ];

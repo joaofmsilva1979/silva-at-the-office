@@ -15,10 +15,11 @@ const WORDS = {
   monte: 'up', montes: 'up', monter: 'up', haut: 'up', grimpe: 'up',
   descends: 'down', descend: 'down', descendre: 'down', bas: 'down',
   porte: 'door',
+  trappe: 'trap', trap: 'trap', trappes: 'trap',
 };
 
 // Variantes entendues par la dictée (« à gauche » collé, accents, homophones approximatifs)
-const PREFIX = [['gauch', 'left'], ['agauch', 'left'], ['goch', 'left'], ['adroit', 'right'], ['droit', 'right'], ['stop', 'stop'], ['arret', 'stop'], ['mont', 'up'], ['descen', 'down'], ['desend', 'down'], ['port', 'door']];
+const PREFIX = [['gauch', 'left'], ['agauch', 'left'], ['goch', 'left'], ['adroit', 'right'], ['droit', 'right'], ['stop', 'stop'], ['arret', 'stop'], ['mont', 'up'], ['descen', 'down'], ['desend', 'down'], ['port', 'door'], ['trap', 'trap']];
 
 export function parseWord(w) {
   const k = w.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z]/g, '');
@@ -67,7 +68,7 @@ function start() {
   };
   // Les navigateurs coupent l'écoute après un silence : on relance tant que le joueur n'a pas éteint.
   rec.onend = () => { if (on) setTimeout(() => { try { rec.start(); } catch { /* déjà relancé */ } }, 150); };
-  try { rec.start(); onStatus?.('j’écoute : gauche, droite, monte, descends, porte, stop'); }
+  try { rec.start(); onStatus?.('j’écoute : gauche, droite, monte, descends, porte, trappe, stop'); }
   catch { on = false; onStatus?.('vocal indisponible'); }
 }
 

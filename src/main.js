@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { Title } from './scenes/Title.js';
 import { Game } from './scenes/Game.js';
-import { W, H, Z } from './levels.js';
+import { W, H, Z, measureH, setH } from './levels.js';
 
 // Tous les textes sont rendus à la résolution du canevas (Z), sinon ils restent flous malgré le zoom.
 const factoryText = Phaser.GameObjects.GameObjectFactory.prototype.text;
@@ -33,3 +33,21 @@ window.jeu = new Phaser.Game({
   render: { antialias: true },
   scene: [Boot, Title, Game],
 });
+
+// iOS (app installée) donne d'abord la taille de l'écran entier, puis retire l'encoche et la barre du bas :
+// le jeu, calculé trop haut, se retrouvait réduit avec des bandes vides. On recalcule dès que l'écran se stabilise.
+let fitTimer = null;
+function refit() {
+  clearTimeout(fitTimer);
+  fitTimer = setTimeout(() => {
+    const g = window.jeu, h = measureH();
+    if (Math.abs(h - H) < 6) return;
+    setH(h);
+    g.scale.setGameSize(W * Z, H * Z);
+    g.scene.getScenes(true).forEach((s) => { if (s.sys.settings.key !== 'Boot') s.scene.restart(s.sys.settings.data); });
+  }, 120);
+}
+window.addEventListener('resize', refit);
+window.addEventListener('orientationchange', refit);
+window.addEventListener('pageshow', refit);
+[300, 1000].forEach((ms) => setTimeout(refit, ms));

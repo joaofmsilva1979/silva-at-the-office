@@ -60,6 +60,8 @@ export class Game extends Phaser.Scene {
       this.taken += 1;
     }
 
+    this.traps = (L.traps ?? []).map((t) => ({ ...t, y: L.floors[t.floor], open: 0, g: this.add.graphics().setDepth(5) }));
+    this.traps.forEach((t) => this.drawTrap(t));
     this.boxes = L.boxes.map((b) => ({
       floor: b.floor, x: b.x, vx: 0,
       img: this.add.image(b.x, L.floors[b.floor] + 2, 'box').setOrigin(0.5, 1),
@@ -212,6 +214,8 @@ export class Game extends Phaser.Scene {
     } else if (goal === 'down') {
       L.stairs.filter((s) => s.from + 1 === p.floor).forEach((s) => opts.push({ x: s.tx, key: 'down' }));
       L.doors.filter((d) => d.floor === p.floor && doorTo(d).floor < p.floor).forEach((d) => opts.push({ x: d.x, key: 'down' }));
+    } else if (goal === 'trap') {
+      this.traps.filter((t) => t.floor === p.floor).forEach((t) => opts.push({ x: t.x, key: 'down' }));
     } else if (goal === 'door') {
       L.doors.filter((d) => d.floor === p.floor).forEach((d) => opts.push({ x: d.x, key: doorTo(d).floor > p.floor ? 'up' : 'down' }));
     }
@@ -242,7 +246,8 @@ export class Game extends Phaser.Scene {
     this.updateBoxes(dt);
     this.enemies.forEach((e) => this.updateEnemy(e, dt));
     if (!this.ended) this.checkPickups();
-    if (!this.ended && this.diff.tips) this.checkTips();
+    this.updateTraps(dt);
+    if (!this.ended && (this.diff.tips || this.traps.length)) this.checkTips();
     if (!this.ended && this.invuln <= 0) this.checkHits();
   }
 
@@ -266,9 +271,13 @@ export class Game extends Phaser.Scene {
       const s = inp.up
         ? L.stairs.find((s) => s.from === p.floor && Math.abs(p.x - s.bx) < 20)
         : inp.down ? L.stairs.find((s) => s.from + 1 === p.floor && Math.abs(p.x - s.tx) < 20) : null;
+      const trap = !s && inp.down && !this.doorLock && this.traps.find((t) => t.floor === p.floor && Math.abs(p.x - t.x) < 30);
       if (s) {
         this.enterStairs(p, s, inp.up);
         sfx.stairs(inp.up);
+      } else if (trap) {
+        if (trap.open <= 0) this.openTrap(trap);
+        this.doorLock = true;
       } else if (!(inp.up || inp.down)) {
         this.doorLock = false;
       } else if (!this.doorLock) {
@@ -378,6 +387,7 @@ export class Game extends Phaser.Scene {
       if (e.sleep <= 0) e.zzz?.destroy();
       return;
     }
+    if (e.trapped) return;
     e.t += dt;
     const def = e.def;
     if (e.state === 'stairs') {
@@ -400,12 +410,74 @@ export class Game extends Phaser.Scene {
       const dx = goal - e.x;
       if (Math.abs(dx) > 2) { e.dir = Math.sign(dx); e.x += e.dir * Math.min(Math.abs(dx), e.speed * dt); }
     }
+    if (e.state === 'walk') {
+      const t = this.traps.find((t) => t.open > 0 && t.floor === e.floor && Math.abs(e.x - t.x) < 16);
+      if (t) return this.trapEnemy(e, t);
+    }
     const bob = def.float ? Math.sin(e.t * 5) * 6 - 18 : Math.sin(e.t * 18) * 1.2;
     e.spr.setPosition(e.x, e.y + bob + (def.float ? 0 : 4));
     if (def.float) {
       e.spr.setScale(e.scale * (1 + Math.sin(e.t * 14) * 0.03), e.scale * (1 - Math.sin(e.t * 14) * 0.04));
       e.spr.setAngle(e.dir * 6);
     } else e.spr.setFlipX(e.dir < 0);
+  }
+
+  // ---------- trappes ----------
+  drawTrap(t) {
+    const g = t.g, x = t.x - 28, y = t.y, w = 56;
+    g.clear();
+    if (t.open > 0) {
+      g.fillStyle(0x0b0f1f, 1); g.fillRect(x, y, w, 18);
+      g.lineStyle(3, COL.ink); g.strokeRect(x, y, w, 18);
+      // battant rabattu
+      g.fillStyle(COL.gold, 1); g.fillRect(x - 4, y - 16, 6, 16);
+    } else {
+      g.fillStyle(COL.gold, 1); g.fillRect(x, y, w, 7);
+      g.fillStyle(COL.ink, 1);
+      for (let i = 0; i < w; i += 12) g.fillTriangle(x + i, y + 7, x + i + 6, y, x + i + 10, y + 7);
+      g.lineStyle(2, COL.ink); g.strokeRect(x, y, w, 7);
+    }
+  }
+
+  openTrap(t) {
+    t.open = 4;
+    sfx.trapOpen();
+    this.drawTrap(t);
+  }
+
+  trapEnemy(e, t) {
+    e.trapped = t;
+    e.x = t.x;
+    // seule la tête dépasse du sol : on coupe le bas du dessin
+    const fr = e.spr.frame;
+    e.spr.setAngle(0).setScale(e.scale).setPosition(t.x, t.y + e.spr.displayHeight * 0.55).setCrop(0, 0, fr.width, fr.height * 0.45);
+    this.score += 200;
+    this.refreshHud();
+    sfx.trapped();
+    const pts = this.add.text(t.x, t.y - 70, '+200', { fontFamily: FONT, fontSize: '22px', fontStyle: 'bold', color: '#f2b84b', stroke: '#3a1f2b', strokeThickness: 5 }).setOrigin(0.5).setDepth(60);
+    this.tweens.add({ targets: pts, y: t.y - 120, alpha: 0, duration: 900, onComplete: () => pts.destroy() });
+  }
+
+  updateTraps(dt) {
+    for (const t of this.traps) {
+      if (t.open <= 0) continue;
+      t.open -= dt;
+      if (t.open > 0) continue;
+      // ne jamais relâcher un ennemi pile sur João
+      const p = this.player;
+      const prisoner = this.enemies.find((e) => e.trapped === t);
+      if (prisoner && p.floor === t.floor && Math.abs(p.x - t.x) < 50) { t.open = 0.3; continue; }
+      t.open = 0;
+      this.drawTrap(t);
+      if (prisoner) {
+        prisoner.trapped = null;
+        prisoner.spr.setCrop();
+        prisoner.sleep = 1; // un peu étourdi en sortant
+        prisoner.spr.setPosition(t.x, t.y + (prisoner.def.float ? -18 : 4));
+        // il ressort du côté opposé à João pour ne pas lui tomber dessus
+        prisoner.x = t.x + (p.x < t.x ? 30 : -30);
+      }
+    }
   }
 
   // ---------- conseils (niveaux d'apprentissage) ----------
@@ -429,6 +501,8 @@ export class Game extends Phaser.Scene {
     const p = this.player, L = this.L;
     if (p.state !== 'walk') return;
     if (this.time.now - this.startedAt < 900) return;
+    if (this.traps.some((t) => t.floor === p.floor && Math.abs(p.x - t.x) < 90)) this.tip('trap', 'Plaque rayée : ▼ ouvre une trappe. Un ennui qui passe dessus reste coincé !');
+    if (!this.diff.tips) return;
     this.tip('start', 'Ramasse les 8 cafés ☕');
     if (L.stairs.some((s) => s.from === p.floor && Math.abs(p.x - s.bx) < 70)) this.tip('up', 'Au pied de l’escalier : ▲ pour monter');
     else if (L.stairs.some((s) => s.from + 1 === p.floor && Math.abs(p.x - s.tx) < 70)) this.tip('down', 'En haut de l’escalier : ▼ pour descendre');
@@ -458,7 +532,7 @@ export class Game extends Phaser.Scene {
     const p = this.player;
     if (p.state === 'door') return;
     for (const e of this.enemies) {
-      if (e.out) continue;
+      if (e.out || e.trapped) continue;
       const ey = e.def.float ? e.y : e.y;
       if (Math.abs(e.x - p.x) < 32 && Math.abs(ey - p.y) < 40) return this.hurt();
     }
@@ -495,7 +569,7 @@ export class Game extends Phaser.Scene {
     this.time.delayedCall(1300, () => {
       const next = LEVELS[this.levelIndex + 1];
       if (next) this.panel('Niveau terminé !', `${this.score} pts`, 'Niveau suivant', () => this.scene.restart({ level: this.levelIndex + 1, lives: Math.min(9, this.lives + 1), score: this.score }));
-      else this.panel('Niveau terminé !', `${this.score} pts · le niveau 2 arrive bientôt`, 'Rejouer', () => this.scene.restart({ level: this.levelIndex, lives: 5, score: 0 }));
+      else this.panel('Niveau terminé !', `${this.score} pts · le niveau ${this.L.num + 1} arrive bientôt`, 'Rejouer', () => this.scene.restart({ level: this.levelIndex, lives: 5, score: 0 }));
     });
   }
 
