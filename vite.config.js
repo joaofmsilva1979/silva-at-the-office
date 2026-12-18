@@ -1,21 +1,21 @@
 import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
-// GitHub Pages sert le site sous /jeu-joao/
+// GitHub Pages sert le site sous /silva-au-bureau/
 export default defineConfig({
-  base: '/jeu-joao/',
+  base: '/silva-au-bureau/',
   build: { chunkSizeWarningLimit: 2000 },
   plugins: [
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['icons/*.png', 'sprites/*.png', 'install.html'],
       manifest: {
-        name: 'Bureau en folie',
-        short_name: 'Bureau en folie',
+        name: 'Silva au bureau',
+        short_name: 'Silva au bureau',
         description: 'Un jeu de plateforme-puzzle avec João.',
         lang: 'fr',
-        start_url: '/jeu-joao/',
-        scope: '/jeu-joao/',
+        start_url: '/silva-au-bureau/',
+        scope: '/silva-au-bureau/',
         display: 'fullscreen',
         orientation: 'portrait',
         background_color: '#172040',

@@ -1,4 +1,4 @@
-// Classement commun de Bureau en folie (Cloudflare Worker + base D1)
+// Classement commun de Silva au bureau (Cloudflare Worker + base D1)
 // GET  /scores            → top 10, un meilleur score par pseudo
 // GET  /scores?pseudo=X   → en plus, le meilleur score et le rang de ce pseudo
 // POST /scores            → { pseudo, score, niveau, duree_s } ; contrôles anti-triche ci-dessous

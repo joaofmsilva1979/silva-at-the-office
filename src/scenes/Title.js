@@ -13,7 +13,7 @@ export class Title extends Phaser.Scene {
     drawBackground(this);
     this.started = false;
 
-    this.add.text(W / 2, 150 + OY, 'BUREAU\nEN FOLIE', { fontFamily: FONT, fontSize: '68px', fontStyle: 'bold', color: '#fff6e6', stroke: '#3a1f2b', strokeThickness: 12, align: 'center', lineSpacing: -6 }).setOrigin(0.5);
+    this.add.text(W / 2, 150 + OY, 'SILVA\nAU BUREAU', { fontFamily: FONT, fontSize: '68px', fontStyle: 'bold', color: '#fff6e6', stroke: '#3a1f2b', strokeThickness: 12, align: 'center', lineSpacing: -6 }).setOrigin(0.5);
     this.add.text(W / 2, 262 + OY, 'Ramasse les 8 cafés.\nÉvite les ennuis de bureau.', { fontFamily: FONT, fontSize: '21px', color: '#f2b84b', align: 'center', lineSpacing: 6 }).setOrigin(0.5);
 
     const joao = this.add.image(W / 2, 660 + OY, 'joao_eureka').setOrigin(0.5, 1).setScale(1.2);
