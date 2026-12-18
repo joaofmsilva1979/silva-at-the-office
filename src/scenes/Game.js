@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { LEVELS, W, H, OY, Z, SAFE, MIN_X, MAX_X } from '../levels.js';
-import { sfx, isMuted, toggleMute } from '../sfx.js';
-import { saveWin } from '../progress.js';
+import { sfx, isMuted, toggleMute, startMusic, stopMusic, setMusicRate } from '../sfx.js';
+import { saveWin, getAssist, bumpAssist } from '../progress.js';
 import { voiceSupported, voiceOn, toggleVoice, bindVoice } from '../voice.js';
 import { COL, FONT, makeTextures, drawBackground, drawBuilding, drawDoor, drawIcon } from '../draw.js';
 
@@ -14,8 +14,8 @@ const TOP_Y = 158; // bas du bandeau (+ ligne « j'écoute »)
 const ENEMY = {
   pourriel: { tex: 'pourriel_face', scale: 0.34, speed: 62, brain: 'chase', float: true },
   gobetout: { tex: 'gobetout_profil', scale: 0.36, speed: 58, brain: 'patrol' },
-  dingding: { tex: 'dingding_face', scale: 0.3, speed: 120, brain: 'mimic' },
-  bourrage: { tex: 'bourrage_profil', scale: 0.42, speed: 85, brain: 'rush' },
+  dingding: { tex: 'dingding_face', scale: 0.3, speed: 100, brain: 'mimic' },
+  bourrage: { tex: 'bourrage_profil', scale: 0.42, speed: 72, brain: 'rush' },
 };
 
 export class Game extends Phaser.Scene {
@@ -27,6 +27,7 @@ export class Game extends Phaser.Scene {
     this.score = data.score ?? 0;
     this.scoreAtStart = data.scoreAtStart ?? this.score;
     this.kept = data.kept ?? [];
+    this.deaths = data.deaths ?? 0;
   }
 
   create() {
@@ -61,6 +62,9 @@ export class Game extends Phaser.Scene {
     });
     this.taken = 0;
     this.diff = { chaseSpeed: 70, patrolSpeed: 60, keepCups: false, tips: false, ...L.difficulty };
+    this.assist = getAssist();
+    this.slow = 1 - 0.12 * this.assist; // jusqu'à -36 % de vitesse pour les ennuis
+    this.trapTime = 5 + this.assist;
     for (const i of this.kept) {
       const c = this.cups[i];
       c.taken = true; c.cup.destroy(); c.steam.destroy();
@@ -89,7 +93,10 @@ export class Game extends Phaser.Scene {
     };
     this.walkFrame = 0;
     this.walkClock = 0;
-    this.invuln = 1500; // départ en douceur : quelques instants sans danger
+    this.invuln = 1500 + 500 * this.assist; // départ en douceur : quelques instants sans danger
+    setMusicRate(1);
+    startMusic(L.time ?? 'dawn');
+    this.events.once('shutdown', () => stopMusic());
     this.ended = false;
     this.startedAt = this.time.now;
     this.tipBox = null;
@@ -120,7 +127,7 @@ export class Game extends Phaser.Scene {
       zzz = this.add.text(e.x + 30, y - 95, 'z z z', { fontFamily: FONT, fontSize: '20px', fontStyle: 'bold', color: '#c9cbe0' }).setOrigin(0.5).setDepth(20);
       this.tweens.add({ targets: zzz, y: y - 110, alpha: 0.4, duration: 700, yoyo: true, repeat: -1 });
     }
-    return { ...e, home: e.x, def, speed, y, dir: 1, state: 'walk', st: null, spr, t: Math.random() * 10, out: false, sleep, zzz, scale };
+    return { ...e, home: e.x, def, speed: speed * this.slow, y, dir: 1, state: 'walk', st: null, spr, t: Math.random() * 10, out: false, sleep, zzz, scale };
   }
 
   // ---------- HUD ----------
@@ -267,7 +274,7 @@ export class Game extends Phaser.Scene {
     if (!this.ended) this.updateFamily();
     this.updatePower(dtMs / 1000);
     this.updateTraps(dt);
-    if (!this.ended && (this.diff.tips || this.traps.length || this.family.length || this.enemies.some((e) => e.def.brain === 'rush'))) this.checkTips();
+    if (!this.ended && (this.diff.tips || this.traps.length || this.family.length || this.deaths || this.enemies.some((e) => e.def.brain === 'rush'))) this.checkTips();
     if (!this.ended && this.invuln <= 0) this.checkHits();
   }
 
@@ -512,7 +519,7 @@ export class Game extends Phaser.Scene {
   }
 
   openTrap(t) {
-    t.open = 4;
+    t.open = this.trapTime;
     sfx.trapOpen();
     this.drawTrap(t);
   }
@@ -669,6 +676,7 @@ export class Game extends Phaser.Scene {
     const p = this.player;
     if (this.power <= 0 || this.ended) {
       this.power = 0;
+      setMusicRate(1);
       if (!this.ended) p.spr.setAlpha(1);
       return;
     }
@@ -703,6 +711,7 @@ export class Game extends Phaser.Scene {
     const p = this.player, L = this.L;
     if (p.state !== 'walk') return;
     if (this.time.now - this.startedAt < 900) return;
+    if (this.deaths > 0 && this.assist > 0) this.tip('assist', 'Les ennuis ralentissent un peu. Tu vas y arriver !');
     if (this.enemies.some((e) => e.def.brain === 'rush' && !e.out && e.floor === p.floor)) this.tip('rush', 'Bourrage fonce sur toi, mais ne prend jamais l’escalier : change d’étage !');
     if (this.enemies.some((e) => e.def.brain === 'mimic' && !e.out)) this.tip('ding', 'Ding-Ding copie tes pas : quand tu avances, il avance !');
     if (this.traps.some((t) => t.floor === p.floor && Math.abs(p.x - t.x) < 90)) this.tip('trap', 'Ouvre la trappe (▼) devant un ennui : il tombe dedans et tu passes par-dessus !');
@@ -723,6 +732,7 @@ export class Game extends Phaser.Scene {
       es.img.destroy();
       this.power = 6;
       sfx.espresso();
+      setMusicRate(1.5);
       this.tipBox?.destroy(); this.tipBox = null;
       this.tip('espresso', 'Double espresso ! 6 secondes : tu fonces et tu assommes les ennuis.');
     }
@@ -746,7 +756,7 @@ export class Game extends Phaser.Scene {
     if (p.state === 'door') return;
     for (const e of this.enemies) {
       if (e.out || e.trapped || e.waitFloor != null) continue;
-      if (Math.abs(e.x - p.x) < 32 && Math.abs(e.y - p.y) < 40) {
+      if (Math.abs(e.x - p.x) < 28 && Math.abs(e.y - p.y) < 40) {
         if (this.power > 0) this.knockOut(e);
         else return this.hurt();
       }
@@ -755,6 +765,8 @@ export class Game extends Phaser.Scene {
 
   hurt() {
     this.ended = true;
+    stopMusic();
+    this.assist = bumpAssist(1);
     const p = this.player;
     p.spr.setTexture('joao_triste').setFlipX(false).setAlpha(1);
     sfx.hit();
@@ -766,7 +778,7 @@ export class Game extends Phaser.Scene {
         this.cameras.main.fadeOut(300, 23, 32, 64);
         const kept = this.diff.keepCups ? this.cups.map((c, i) => (c.taken ? i : -1)).filter((i) => i >= 0) : [];
         const score = this.diff.keepCups ? this.scoreAtStart + kept.length * 100 : this.scoreAtStart;
-        this.time.delayedCall(320, () => this.scene.restart({ level: this.levelIndex, lives, score, kept, scoreAtStart: this.scoreAtStart }));
+        this.time.delayedCall(320, () => this.scene.restart({ level: this.levelIndex, lives, score, kept, scoreAtStart: this.scoreAtStart, deaths: this.deaths + 1 }));
       } else {
         this.lives = 0;
         this.refreshHud();
@@ -778,6 +790,8 @@ export class Game extends Phaser.Scene {
   win() {
     this.ended = true;
     saveWin(this.levelIndex, this.score, LEVELS.length);
+    stopMusic();
+    if (this.deaths === 0) bumpAssist(-1);
     const p = this.player;
     p.spr.setTexture('joao_cafe').setFlipX(false).setAlpha(1);
     sfx.win();

@@ -1,3 +1,4 @@
+import { musicPlaying } from './sfx.js';
 import Phaser from 'phaser';
 import { Title } from './scenes/Title.js';
 import { Game } from './scenes/Game.js';
@@ -54,3 +55,4 @@ window.addEventListener('pageshow', refit);
 [300, 1000].forEach((ms) => setTimeout(refit, ms));
 
 window.jeu.safe = SAFE; // inspection et tests (simuler l'encoche)
+window.jeu.music = musicPlaying;

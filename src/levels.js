@@ -73,7 +73,7 @@ export const LEVELS = [
     name: 'La trappe',
     time: 'morning',
     // Une seule nouveauté : la trappe piège (GDD §5). Un cran plus rapide que le niveau 1.
-    difficulty: { chaseSpeed: 52, patrolSpeed: 52, keepCups: true, tips: false, wakeAfter: 2000 },
+    difficulty: { chaseSpeed: 46, patrolSpeed: 48, keepCups: true, tips: false, wakeAfter: 2500 },
     floors: [740, 520, 300],
     start: { floor: 0, x: 60 },
     // escaliers inversés par rapport au niveau 1 pour changer les trajets
@@ -112,7 +112,7 @@ export const LEVELS = [
     name: 'Le double espresso',
     time: 'afternoon',
     // Deux nouveautés présentées une à une : Ding-Ding (étage du bas), puis Eugénie (milieu), puis tout ensemble (haut).
-    difficulty: { chaseSpeed: 56, patrolSpeed: 54, keepCups: true, tips: false },
+    difficulty: { chaseSpeed: 48, patrolSpeed: 50, keepCups: true, tips: false },
     floors: [740, 520, 300],
     start: { floor: 0, x: 60 },
     stairs: [
@@ -147,8 +147,8 @@ export const LEVELS = [
     name: 'Heure de pointe',
     time: 'evening',
     // Nouveauté : Bourrage. 4 étages inégaux, départ en haut à droite, on descend l'immeuble.
-    // Premier niveau sans cafés gardés après une chute.
-    difficulty: { chaseSpeed: 60, patrolSpeed: 54, keepCups: false, tips: false },
+    // Cafés gardés après une chute : on garde le jeu doux (retour de João, 2026-12-18).
+    difficulty: { chaseSpeed: 50, patrolSpeed: 50, keepCups: true, tips: false },
     floors: [740, 560, 410, 230], // l'étage 1 (Bourrage) est bas de plafond
     start: { floor: 3, x: 480 },
     stairs: [

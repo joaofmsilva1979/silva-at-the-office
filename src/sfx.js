@@ -14,6 +14,7 @@ export function unlockAudio() {
     master.connect(ctx.destination);
   }
   if (ctx.state !== 'running') ctx.resume();
+  if (wantSong && !music) startMusic(wantSong);
 }
 
 // iOS met le son en pause (« interrupted ») après un appel, l'écran verrouillé ou l'app en arrière-plan :
@@ -104,3 +105,53 @@ export const sfx = {
   espresso() { [523, 659, 784, 1047, 1319].forEach((f, i) => tone({ f, dur: 0.09, type: 'square', vol: 0.16, at: i * 0.06 })); },
   bip() { tone({ f: 880, dur: 0.05, type: 'square', vol: 0.1 }); },
 };
+
+// ---------- musique 8-bit ----------
+// Composée par le code (accords + motifs d'arpège) : rien d'emprunté. Une humeur par heure de la journée.
+const midi = (m) => 440 * Math.pow(2, (m - 69) / 12);
+const SONGS = {
+  // tempo, tonique (midi), suite d'accords (demi-tons), instrument, motifs (indices dans l'accord, -1 = silence)
+  menu: { tempo: 84, key: 60, chords: [[0, 4, 7], [-3, 0, 4], [-7, -3, 0], [-5, -1, 2]], lead: 'triangle', pat: [[0, -1, 1, 2, 3, -1, 2, 1]] },
+  dawn: { tempo: 96, key: 60, chords: [[0, 4, 7], [-3, 0, 4], [-7, -3, 0], [-5, -1, 2]], lead: 'triangle', pat: [[0, 1, 2, 3, 2, 1, 2, -1], [3, -1, 2, 1, 0, 1, 2, 1]] },
+  morning: { tempo: 120, key: 67, chords: [[0, 4, 7], [-5, -1, 2], [-3, 0, 4], [-7, -3, 0]], lead: 'square', pat: [[0, 2, 1, 2, 3, 2, 1, 2], [3, 3, 2, -1, 1, 2, 0, -1]] },
+  afternoon: { tempo: 112, key: 65, chords: [[2, 5, 9], [-5, -1, 2], [0, 4, 7], [-7, -3, 0]], lead: 'square', pat: [[0, -1, 2, 1, -1, 3, 2, -1], [1, 2, 3, 2, 1, -1, 0, -1]] },
+  evening: { tempo: 132, key: 57, chords: [[0, 3, 7], [-4, 0, 3], [3, 7, 10], [-2, 2, 5]], lead: 'square', pat: [[0, 1, 2, 1, 3, 2, 1, 2], [3, 2, 3, 1, 2, 0, 1, -1]] },
+};
+let music = null;
+let wantSong = null;
+let musicRate = 1;
+
+export function startMusic(name) {
+  stopMusic();
+  wantSong = name;
+  if (!ctx || !SONGS[name]) return;
+  music = { song: SONGS[name], step: 0, next: ctx.currentTime + 0.1 };
+  music.timer = setInterval(scheduleMusic, 25);
+}
+export function stopMusic() {
+  if (music) clearInterval(music.timer);
+  music = null;
+}
+// pendant le double espresso la musique s'emballe
+export function setMusicRate(r) { musicRate = r; }
+
+function scheduleMusic() {
+  if (!music || !ctx || ctx.state !== 'running') return;
+  const s = music.song;
+  const stepDur = 60 / s.tempo / 2 / musicRate; // croches
+  while (music.next < ctx.currentTime + 0.15) {
+    const at = Math.max(0, music.next - ctx.currentTime);
+    const bar = Math.floor(music.step / 8), i = music.step % 8;
+    const chord = s.chords[bar % s.chords.length];
+    const tones = [...chord, chord[0] + 12];
+    const pat = s.pat[Math.floor(bar / s.chords.length) % s.pat.length];
+    const n = pat[i];
+    if (n >= 0) tone({ f: midi(s.key + 12 + tones[n]), dur: stepDur * 0.9, type: s.lead, vol: 0.055, at });
+    if (i === 0 || i === 4) tone({ f: midi(s.key - 12 + chord[0]), dur: stepDur * 1.8, type: 'triangle', vol: 0.11, at });
+    if (i === 2 || i === 6) tone({ f: midi(s.key - 12 + chord[2]), dur: stepDur * 0.8, type: 'triangle', vol: 0.07, at });
+    if (i % 2 === 1) noise({ dur: 0.03, from: 6000, to: 8000, vol: 0.03, at });
+    music.step += 1;
+    music.next += stepDur;
+  }
+}
+export function musicPlaying() { return music ? wantSong : null; }

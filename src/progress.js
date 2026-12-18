@@ -9,6 +9,19 @@ export function loadProgress() {
   return { unlocked: 0, best: {} };
 }
 
+// Aide adaptative 0..3 : +1 à chaque vie perdue, -1 à chaque niveau gagné sans tomber.
+// Elle ralentit les ennuis et allonge les trappes : le jeu se cale sur la personne qui joue.
+const AKEY = 'jj-assist';
+export function getAssist() {
+  const a = Number(localStorage.getItem(AKEY));
+  return Number.isInteger(a) ? Math.max(0, Math.min(3, a)) : 0;
+}
+export function bumpAssist(delta) {
+  const a = Math.max(0, Math.min(3, getAssist() + delta));
+  try { localStorage.setItem(AKEY, String(a)); } catch { /* navigation privée */ }
+  return a;
+}
+
 export function saveWin(levelIndex, score, levelCount) {
   const p = loadProgress();
   if (!Number.isInteger(levelIndex) || !Number.isFinite(score)) return p;

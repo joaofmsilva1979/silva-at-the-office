@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { sfx } from '../sfx.js';
+import { sfx, startMusic } from '../sfx.js';
 import { FONT, COL, makeTextures, drawBackground, drawIcon } from '../draw.js';
 import { LEVELS, W, H, Z, SAFE } from '../levels.js';
 import { loadProgress } from '../progress.js';
@@ -13,6 +13,7 @@ export class Levels extends Phaser.Scene {
     makeTextures(this);
     drawBackground(this, false);
     const prog = loadProgress();
+    startMusic('menu');
     const top = 40 + SAFE.top;
 
     const back = this.add.graphics();
