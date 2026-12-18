@@ -18,6 +18,7 @@ const ENEMY = {
   dingding: { tex: 'dingding_face', scale: 0.3, speed: 100, brain: 'mimic' },
   bourrage: { tex: 'bourrage_profil', scale: 0.42, speed: 72, brain: 'rush' },
   accuse: { tex: 'accuse_profil', scale: 0.36, speed: 130, brain: 'cart' },
+  pivotin: { tex: 'pivotin_face', scale: 0.4, speed: 70, brain: 'ghost' },
 };
 
 export class Game extends Phaser.Scene {
@@ -57,6 +58,7 @@ export class Game extends Phaser.Scene {
     L.doors.forEach((d) => drawDoor(this, d, L.floors[d.floor]));
     this.exit = L.exit ? this.buildExit(L.exit) : null;
     this.exitDone = false;
+    this.dog = L.dog ? { ...L.dog, state: 'wait' } : null;
 
     this.cups = L.cups.map(([f, x], i) => {
       const y = L.floors[f];
@@ -66,6 +68,18 @@ export class Game extends Phaser.Scene {
       this.tweens.add({ targets: steam, y: y - 80, alpha: 0.15, duration: 1100, repeat: -1 });
       return { floor: f, x, cup, steam, taken: false };
     });
+    // café caché derrière une plante : Popcorn le déniche
+    if (L.hiddenCup) {
+      const [f, x] = L.hiddenCup, y = L.floors[f];
+      const cup = this.add.image(x, y - 26, 'cup').setOrigin(0.5, 1).setVisible(false);
+      const steam = this.add.image(x - 2, y - 68, 'steam').setOrigin(0.5, 1).setAlpha(0.7).setVisible(false);
+      const pl = this.add.graphics().setDepth(2);
+      pl.fillStyle(0x3f8f5a, 1);
+      [[-14, -58, 16], [12, -62, 15], [0, -78, 16], [-4, -50, 14], [14, -44, 12]].forEach(([dx, dy, r]) => pl.fillCircle(x + 24 + dx, y + dy, r));
+      pl.fillStyle(0xb8774a, 1); pl.fillRect(x + 8, y - 34, 32, 34);
+      pl.lineStyle(3, COL.ink, 1); pl.strokeRect(x + 8, y - 34, 32, 34);
+      this.cups.push({ floor: f, x, cup, steam, taken: false, hidden: true });
+    }
     this.taken = 0;
     this.diff = { chaseSpeed: 70, patrolSpeed: 60, keepCups: false, tips: false, ...L.difficulty };
     this.assist = getAssist();
@@ -280,9 +294,10 @@ export class Game extends Phaser.Scene {
     this.enemies.forEach((e) => this.updateEnemy(e, dt));
     if (!this.ended) this.checkPickups();
     if (!this.ended) this.updateFamily();
+    if (!this.ended && this.dog) this.updateDog();
     this.updatePower(dtMs / 1000);
     this.updateTraps(dt);
-    if (!this.ended && (this.diff.tips || this.exit || this.traps.length || this.family.length || this.deaths || this.enemies.some((e) => e.def.brain === 'rush'))) this.checkTips();
+    if (!this.ended && (this.diff.tips || this.exit || this.dog || this.traps.length || this.family.length || this.deaths || this.enemies.some((e) => e.def.brain === 'rush'))) this.checkTips();
     if (!this.ended && this.invuln <= 0) this.checkHits();
   }
 
@@ -453,6 +468,24 @@ export class Game extends Phaser.Scene {
         if (nx !== e.x) { e.dir = v; e.x = nx; e.moving = true; }
       }
       if (e.moving && !was && this.time.now - (e.dingAt ?? 0) > 500) { sfx.ding(); e.dingAt = this.time.now; }
+    } else if (def.brain === 'ghost') {
+      // Pivotin glisse vers João quand il lui tourne le dos, se fige dès qu'il le regarde
+      const p = this.player;
+      const here = !this.ended && p.floor === e.floor && p.state === 'walk';
+      const watched = here && Math.sign(e.x - p.x) === p.dir;
+      let goal = null, sp = 0;
+      if (e.scared > 0) e.scared -= dt;
+      else if (here && !watched) { goal = p.x; sp = e.speed; }
+      else if (!here) { goal = e.home; sp = 25; }
+      const was = e.moving;
+      e.moving = false;
+      if (goal != null && Math.abs(goal - e.x) > 2) {
+        e.dir = Math.sign(goal - e.x);
+        e.x += e.dir * Math.min(Math.abs(goal - e.x), sp * dt);
+        e.moving = sp > 25;
+      }
+      if (e.moving && !was && this.time.now - (e.creakAt ?? 0) > 600) { sfx.creak(); e.creakAt = this.time.now; }
+      e.ghostA = Phaser.Math.Linear(e.ghostA ?? 1, watched || e.scared > 0 ? 0.45 : 1, 0.15);
     } else if (def.brain === 'cart') {
       // Accusé file d'un mur à l'autre, tout droit, et s'arrête 2 s à chaque bout pour « livrer »
       if (e.pause > 0) {
@@ -503,6 +536,10 @@ export class Game extends Phaser.Scene {
     if (def.float) {
       e.spr.setScale(e.scale * (1 + Math.sin(e.t * 14) * 0.03), e.scale * (1 - Math.sin(e.t * 14) * 0.04));
       e.spr.setAngle(e.dir * 6);
+    } else if (def.brain === 'ghost') {
+      // il tournoie en roulant, tremble quand Popcorn aboie
+      e.spr.setAlpha(e.ghostA).setAngle(e.moving ? Math.sin(e.t * 20) * 10 : 0);
+      if (e.scared > 0) e.spr.x += Math.sin(e.t * 60) * 3;
     } else e.spr.setFlipX(e.dir < 0);
   }
 
@@ -525,6 +562,94 @@ export class Game extends Phaser.Scene {
         delay: i * 250, duration: 800, onComplete: () => r.destroy(),
       });
     }
+  }
+
+  // ---------- Popcorn ----------
+  // Il déboule quand João arrive à son étage, aboie (Pivotin se fige), renifle le café caché et repart.
+  updateDog() {
+    const d = this.dog, p = this.player;
+    if (d.state !== 'wait' || p.floor !== d.floor || p.state !== 'walk') return;
+    d.state = 'run';
+    const img = this.add.image(MIN_X - 70, this.L.floors[d.floor] + 4, 'popcorn_court_1').setOrigin(0.5, 1).setScale(this.joaoScale * 0.9).setDepth(6);
+    d.img = img;
+    let f = 0;
+    const legs = this.time.addEvent({ delay: 110, loop: true, callback: () => { f ^= 1; img.setTexture(f ? 'popcorn_court_2' : 'popcorn_court_1'); } });
+    const run = (x, ms, done) => {
+      img.setFlipX(x < img.x);
+      legs.paused = false;
+      this.tweens.add({ targets: img, x, duration: ms, onComplete: () => { legs.paused = true; done(); } });
+    };
+    sfx.bark();
+    run(d.x, 1100, () => {
+      img.setTexture('popcorn_face').setFlipX(false);
+      this.bark(d);
+      this.time.delayedCall(1300, () => {
+        const hc = this.cups.find((c) => c.hidden && !c.taken);
+        run(hc ? hc.x - 40 : d.x, 700, () => {
+          img.setTexture('popcorn_profil');
+          this.tweens.add({
+            targets: img, angle: 8, duration: 120, yoyo: true, repeat: 3,
+            onComplete: () => {
+              if (hc) this.revealCup(hc);
+              run(MAX_X + 90, 900, () => { legs.remove(); img.destroy(); });
+            },
+          });
+        });
+      });
+    });
+  }
+
+  bark(d) {
+    sfx.bark();
+    const b = this.add.text(d.img.x, d.img.y - 110 * this.sk, 'Ouaf ! Ouaf !', {
+      fontFamily: FONT, fontSize: '18px', fontStyle: 'bold', color: '#3a1f2b', backgroundColor: '#fff6e6', padding: { x: 10, y: 5 },
+    }).setOrigin(0.5, 1).setDepth(40);
+    this.time.delayedCall(1300, () => b.destroy());
+    for (const e of this.enemies) {
+      if (e.def.brain !== 'ghost' || e.out || e.floor !== d.floor) continue;
+      e.scared = 5;
+      const t = this.add.text(e.x, e.y - 100 * this.sk, '!', { fontFamily: FONT, fontSize: '34px', fontStyle: 'bold', color: '#e0453a', stroke: '#fff6e6', strokeThickness: 6 }).setOrigin(0.5).setDepth(40);
+      this.tweens.add({ targets: t, y: t.y - 20, alpha: 0, delay: 600, duration: 700, onComplete: () => t.destroy() });
+    }
+    this.tipBox?.destroy(); this.tipBox = null;
+    this.tip('dog', 'Popcorn ! Pivotin a peur des chiens : il ne bouge plus pendant 5 s.');
+  }
+
+  revealCup(c) {
+    c.hidden = false;
+    c.cup.setVisible(true).setScale(0);
+    c.steam.setVisible(true);
+    this.tweens.add({ targets: c.cup, scale: 1, duration: 350, ease: 'Back.out' });
+    sfx.bip();
+    const y = this.L.floors[c.floor] - 40;
+    for (let i = 0; i < 8; i++) {
+      const s = this.add.circle(c.x, y, 5, COL.gold).setDepth(30);
+      const a = (i / 8) * Math.PI * 2;
+      this.tweens.add({ targets: s, x: c.x + Math.cos(a) * 50, y: y + Math.sin(a) * 50, alpha: 0, duration: 600, onComplete: () => s.destroy() });
+    }
+  }
+
+  // fin du niveau 6 : déjeuner sur la terrasse avec toute la famille
+  picnic() {
+    const p = this.player, y = this.L.floors[p.floor] + 4;
+    // les ennuis de la terrasse s'effacent : c'est l'heure du déjeuner
+    this.enemies.filter((e) => !e.out && e.floor === p.floor).forEach((e) => { e.out = true; this.tweens.add({ targets: e.spr, alpha: 0, duration: 400 }); });
+    const side = p.x > W / 2 ? -1 : 1;
+    const xs = [80, 150, 220].map((d) => Phaser.Math.Clamp(p.x + side * d, MIN_X, MAX_X));
+    const g = this.add.graphics().setDepth(1);
+    const x0 = Math.min(p.x, ...xs) - 30, x1 = Math.max(p.x, ...xs) + 30;
+    g.fillStyle(0xfff6e6, 1); g.fillRect(x0, y - 8, x1 - x0, 10);
+    g.fillStyle(0xe0453a, 1);
+    for (let x = x0; x < x1; x += 20) g.fillRect(x, y - 8, 10, 10);
+    [['eugenie_0', 0.95], ['charlie_0', 0.8], ['popcorn_face', 0.9 * 240 / 150 * 0.62]].forEach(([k, s], i) => {
+      const img = this.add.image(xs[i], y, k).setOrigin(0.5, 1).setScale(0).setDepth(7);
+      this.tweens.add({ targets: img, scale: this.joaoScale * s, delay: 150 + i * 180, duration: 350, ease: 'Back.out' });
+      if (k === 'popcorn_face') this.tweens.add({ targets: img, y: y - 18, delay: 800, duration: 220, yoyo: true, repeat: -1, ease: 'Quad.out' });
+    });
+    const b = this.add.text(xs[0], y - 150 * this.sk, 'Bon appétit !', {
+      fontFamily: FONT, fontSize: '18px', fontStyle: 'bold', color: '#3a1f2b', backgroundColor: '#fff6e6', padding: { x: 10, y: 5 },
+    }).setOrigin(0.5, 1).setDepth(40).setAlpha(0);
+    this.tweens.add({ targets: b, alpha: 1, delay: 700, duration: 200 });
   }
 
   // ---------- ascenseur de sortie ----------
@@ -796,6 +921,7 @@ export class Game extends Phaser.Scene {
     if (this.time.now - this.startedAt < 900) return;
     if (this.deaths > 0 && this.assist > 0) this.tip('assist', 'Les ennuis ralentissent un peu. Tu vas y arriver !');
     if (this.enemies.some((e) => e.def.brain === 'rush' && !e.out && e.floor === p.floor)) this.tip('rush', 'Bourrage fonce sur toi, mais ne prend jamais l’escalier : change d’étage !');
+    if (this.enemies.some((e) => e.def.brain === 'ghost' && !e.out && e.floor === p.floor)) this.tip('ghost', 'Pivotin bouge quand tu lui tournes le dos : retourne-toi, il se fige !');
     if (this.enemies.some((e) => e.def.brain === 'cart' && !e.out && e.floor === p.floor)) this.tip('cart', 'Accusé livre d’un mur à l’autre et s’arrête 2 s au bout : passe dans son dos !');
     if (this.enemies.some((e) => e.def.brain === 'mimic' && !e.out)) this.tip('ding', 'Ding-Ding copie tes pas : quand tu avances, il avance !');
     if (this.traps.some((t) => t.floor === p.floor && Math.abs(p.x - t.x) < 90)) this.tip('trap', 'Ouvre la trappe (▼) devant un ennui : il tombe dedans et tu passes par-dessus !');
@@ -821,7 +947,7 @@ export class Game extends Phaser.Scene {
       this.tip('espresso', 'Double espresso ! 6 secondes : tu fonces et tu assommes les ennuis.');
     }
     for (const c of this.cups) {
-      if (c.taken || c.floor !== p.floor || p.state !== 'walk') continue;
+      if (c.taken || c.hidden || c.floor !== p.floor || p.state !== 'walk') continue;
       if (Math.abs(c.x - p.x) < 26) {
         c.taken = true;
         sfx.cup(this.taken);
@@ -882,7 +1008,9 @@ export class Game extends Phaser.Scene {
       sfx.win();
       this.tweens.add({ targets: p.spr, y: p.spr.y - 24, duration: 260, yoyo: true, repeat: 2, ease: 'Quad.out' });
     }
-    this.time.delayedCall(1300, () => {
+    if (this.L.finale === 'picnic') this.picnic();
+    // la scène de fin a le temps d'être vue avant le panneau
+    this.time.delayedCall(this.L.finale ? 2800 : 1300, () => {
       const next = LEVELS[this.levelIndex + 1];
       const debut = this.registry.get('runStart') ?? Date.now();
       apresVictoire({ score: this.score, niveau: this.L.num, duree_s: Math.round((Date.now() - debut) / 1000) });

@@ -223,4 +223,42 @@ export const LEVELS = [
       { type: 'pourriel', floor: 1, x: 480 },
     ],
   },
+  {
+    num: 6,
+    name: 'Pause déjeuner',
+    time: 'noon',
+    // Nouveautés : Pivotin (bouge quand on lui tourne le dos) et Popcorn (aboie, fige Pivotin, déniche le café caché).
+    // 4 étages réguliers, départ en bas à gauche, montée en zigzag jusqu'à la terrasse.
+    difficulty: { chaseSpeed: 52, patrolSpeed: 52, keepCups: true, tips: false },
+    floors: [760, 590, 420, 250],
+    start: { floor: 0, x: 60 },
+    stairs: [
+      { from: 0, bx: 440, tx: 320 },
+      { from: 1, bx: 100, tx: 220 },
+      { from: 2, bx: 60, tx: 200 },
+    ],
+    doors: [],
+    traps: [{ floor: 2, x: 250 }],
+    dog: { floor: 2, x: 170 },
+    hiddenCup: [2, 400],
+    finale: 'picnic',
+    family: [
+      { who: 'charlie', kind: 'floor', floor: 0, x: 150, delay: 800, stay: 3800, say: 'Papa, ne tourne pas le dos au fauteuil !' },
+      { who: 'eugenie', kind: 'window', floor: 1, x: 450, say: 'Une pause, chéri ?', gift: 'espresso' },
+    ],
+    cups: [
+      [3, 120], [3, 330], [3, 460],
+      [2, 140], [2, 300],
+      [1, 60], [1, 470],
+      [0, 230], [0, 330],
+    ],
+    // lancé vers la gauche depuis la droite, il assomme Gobetout
+    boxes: [{ floor: 1, x: 380 }],
+    enemies: [
+      { type: 'gobetout', floor: 1, x: 200, a: 150, b: 270 },
+      { type: 'pivotin', floor: 2, x: 470 },
+      // à gauche de l'arrivée sur la terrasse : João arrive en lui tournant le dos
+      { type: 'pivotin', floor: 3, x: 52 },
+    ],
+  },
 ];

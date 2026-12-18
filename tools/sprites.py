@@ -101,3 +101,8 @@ save(scale_h(views(Image.open(eug).convert("RGBA"))[0], H_PERSO), "eugenie_0")
 
 ch = next((GD / "charlie").glob("*.png"))
 save(scale_h(views(Image.open(ch).convert("RGBA"))[0], H_PERSO), "charlie_0")
+
+# Popcorn (planche « trop réaliste », utilisée telle quelle en attendant la nouvelle : décision de João, 2026-12-18)
+pop = views(Image.open(GD / "popcorn/Tawny dog eight-view sprite sheet.png").convert("RGBA"))
+for i, name in ((0, "popcorn_face"), (3, "popcorn_profil"), (4, "popcorn_court_1"), (7, "popcorn_court_2")):
+    save(scale_h(pop[i], 150), name)
