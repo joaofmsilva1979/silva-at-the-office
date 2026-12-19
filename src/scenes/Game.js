@@ -133,7 +133,7 @@ export class Game extends Phaser.Scene {
 
     this.keys = this.input.keyboard.createCursorKeys();
     this.wasd = this.input.keyboard.addKeys('W,A,S,D');
-    this.touch = { left: false, right: false, up: false, down: false };
+    this.touch = { left: false, right: false, up: false, down: false, hop: false };
     this.voice = { move: 0, goal: null, pulse: null };
     bindVoice((c) => this.onVoice(c), (t) => this.voiceText?.setText(t));
     // le bandeau descend sous l'encoche / la Dynamic Island
@@ -206,9 +206,9 @@ export class Game extends Phaser.Scene {
     const py = this.padTop;
     pad.fillRoundedRect(12, py, W - 24, PAD_H - 10, 26);
     const cy = py + (PAD_H - 10) / 2;
-    if (voiceSupported) this.buildMic(this.sys.game.device.input.touch ? 318 : W - 64, cy);
+    if (voiceSupported) this.buildMic(this.sys.game.device.input.touch ? 264 : W - 64, cy);
     if (!this.sys.game.device.input.touch) {
-      this.add.text(W / 2 - 50, cy, '← → marcher · ↑ ↓ escaliers, portes\n↑ ailleurs (ou espace) : sauter\n↓ avec une ramette : la lancer', { fontFamily: FONT, fontSize: '19px', color: '#c9cbe0', align: 'center', lineSpacing: 8 }).setOrigin(0.5);
+      this.add.text(W / 2 - 50, cy, '← → marcher · ↑ ↓ escaliers, portes\nespace : sauter\n(ou lancer la ramette)', { fontFamily: FONT, fontSize: '19px', color: '#c9cbe0', align: 'center', lineSpacing: 8 }).setOrigin(0.5);
       return;
     }
     const mk = (x, y, label, key) => {
@@ -218,8 +218,15 @@ export class Game extends Phaser.Scene {
       const off = () => { this.touch[key] = false; c.setFillStyle(0xffffff, 0.12); };
       c.on('pointerdown', on); c.on('pointerup', off); c.on('pointerout', off);
     };
-    mk(76, cy, '◀', 'left'); mk(194, cy, '▶', 'right');
+    mk(70, cy, '◀', 'left'); mk(176, cy, '▶', 'right');
     mk(456, cy - 44, '▲', 'up'); mk(456, cy + 44, '▼', 'down');
+    // bouton Hop : sauter, ou lancer la ramette quand João en porte une
+    const hx = 354;
+    const hc = this.add.circle(hx, cy, 40, 0xffffff, 0.12).setStrokeStyle(4, 0xf2b84b, 0.55).setDepth(50).setInteractive();
+    this.hopLabel = this.add.text(hx, cy, 'HOP', { fontFamily: FONT, fontSize: '24px', fontStyle: 'bold', color: '#fff6e6' }).setOrigin(0.5).setDepth(51);
+    const on = () => { this.touch.hop = true; hc.setFillStyle(0xf2b84b, 0.35); };
+    const off = () => { this.touch.hop = false; hc.setFillStyle(0xffffff, 0.12); };
+    hc.on('pointerdown', on); hc.on('pointerup', off); hc.on('pointerout', off);
   }
 
   // Gros bouton micro au centre de la zone des pouces : visible, jamais sous l'encoche
@@ -248,7 +255,8 @@ export class Game extends Phaser.Scene {
       right: k.right.isDown || w.D.isDown || t.right || v.move > 0,
       up: k.up.isDown || w.W.isDown || t.up || pulse === 'up',
       down: k.down.isDown || w.S.isDown || t.down || pulse === 'down',
-      jump: k.space.isDown || pulse === 'jump',
+      // bouton Hop, espace ou « saute » : João saute, ou lance sa ramette s'il en porte une
+      act: k.space.isDown || t.hop || pulse === 'jump',
       throw: pulse === 'throw',
     };
   }
@@ -292,7 +300,8 @@ export class Game extends Phaser.Scene {
     const t = this.voiceTarget(v.goal);
     if (!t) { v.goal = null; v.move = 0; this.voiceText?.setText('rien par ici'); return; }
     const dx = t.x - p.x;
-    if (Math.abs(dx) < 8) { v.move = 0; v.pulse = t.key; v.goal = null; }
+    // arrivé : la touche peut encore être tenue, le verrou ne doit pas bloquer la porte
+    if (Math.abs(dx) < 8) { v.move = 0; v.pulse = t.key; v.goal = null; this.doorLock = false; }
     else v.move = Math.sign(dx);
   }
 
@@ -307,6 +316,8 @@ export class Game extends Phaser.Scene {
     this.updateBoxes(dt);
     this.updateShots(dt);
     this.updateRain(dt);
+    const hop = this.player.carry ? 'LANCE' : 'HOP';
+    if (this.hopLabel && this.hopLabel.text !== hop) this.hopLabel.setText(hop).setFontSize(this.player.carry ? 19 : 24);
     if (this.player.carry) this.carryImg.setPosition(this.player.x, this.player.spr.y - 240 * this.joaoScale - 16);
     this.enemies.forEach((e) => this.updateEnemy(e, dt));
     if (!this.ended) this.checkPickups();
@@ -352,32 +363,36 @@ export class Game extends Phaser.Scene {
       const s = inp.up
         ? L.stairs.find((s) => s.from === p.floor && Math.abs(p.x - s.bx) < 20)
         : inp.down ? L.stairs.find((s) => s.from + 1 === p.floor && Math.abs(p.x - s.tx) < 20) : null;
-      // ▲ loin d'un escalier, d'une porte ou de l'ascenseur : João saute
       const nearDoor = L.doors.some((d) => d.floor === p.floor && Math.abs(p.x - d.x) < 22);
-      if (!s && !this.doorLock && ((inp.up && !nearDoor) || inp.jump)) {
-        this.doorLock = true;
+      const nearTrap = this.traps.some((t) => t.floor === p.floor && Math.abs(p.x - t.x) < 30);
+      // ▲ ou ▼ à moins de 100 px d'un escalier, d'une porte ou de l'ascenseur : João y va tout seul
+      // et le prend, exactement comme avec la voix (« monte », « descends »)
+      if (!s && !nearDoor && !this.doorLock && !this.voice.goal && (inp.up || (inp.down && !nearTrap))) {
+        const goal = inp.up ? 'up' : 'down';
+        const t = this.voiceTarget(goal);
+        if (t && Math.abs(t.x - p.x) < 100) { this.voice.goal = goal; this.doorLock = true; return; }
+      }
+      // Hop est un bouton à part : ▲▼ ne servent qu'aux escaliers, portes, trappes et à l'ascenseur
+      if (!this.actLock && (inp.act || (inp.throw && p.carry))) {
+        this.actLock = true;
+        if (p.carry) { this.throwReam(p); return; }
         p.jump = { t: 0 };
         sfx.jump();
         this.tip('jump', 'Hop ! Retombe sur un ennui : il est sonné 4 s.');
         return;
       }
-      // ▼ en portant une ramette (et pas devant un escalier, une trappe ou une porte) : João la lance
-      const nearTrap = this.traps.some((t) => t.floor === p.floor && Math.abs(p.x - t.x) < 30);
-      if (p.carry && !s && !this.doorLock && ((inp.down && !nearDoor && !nearTrap) || inp.throw)) {
-        this.doorLock = true;
-        this.throwReam(p);
-        return;
-      }
+      if (!inp.act && !inp.throw) this.actLock = false;
       const trap = !s && inp.down && !this.doorLock && this.traps.find((t) => t.floor === p.floor && Math.abs(p.x - t.x) < 30);
       if (s) {
         // la touche gardée après l'escalier ne doit ni faire sauter ni lancer la ramette
         this.doorLock = true;
+        this.voice.goal = null; this.voice.move = 0;
         this.enterStairs(p, s, inp.up);
         sfx.stairs(inp.up);
       } else if (trap) {
         if (trap.open <= 0) this.openTrap(trap);
         this.doorLock = true;
-      } else if (!(inp.up || inp.down || inp.jump || inp.throw)) {
+      } else if (!(inp.up || inp.down)) {
         this.doorLock = false;
       } else if (!this.doorLock) {
         // sans ce verrou, garder ↑ appuyé renverrait João de porte en porte en boucle
@@ -420,6 +435,7 @@ export class Game extends Phaser.Scene {
   }
 
   useDoor(p, d) {
+    this.voice.goal = null; this.voice.move = 0;
     const other = this.L.doors.find((o) => o.id === d.to);
     p.state = 'door';
     this.invuln = Math.max(this.invuln, 500);
@@ -1168,7 +1184,7 @@ export class Game extends Phaser.Scene {
       this.carryImg.setVisible(true);
       sfx.bip();
       this.tipBox?.destroy(); this.tipBox = null;
-      this.tip('ream', 'Une ramette ! ▼ pour la lancer : l’ennui touché est sonné 4 s.');
+      this.tip('ream', 'Une ramette ! Appuie sur HOP pour la lancer : l’ennui touché est sonné 4 s.');
     }
     for (const c of this.cups) {
       if (c.taken || c.hidden || c.stolen || c.floor !== p.floor || p.state !== 'walk') continue;
