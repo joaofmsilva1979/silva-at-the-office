@@ -421,4 +421,40 @@ export const LEVELS = [
       { type: 'pivotin', floor: 4, x: 470 },
     ],
   },
+  {
+    num: 11,
+    name: 'Dernière ramette',
+    time: 'fog',
+    // Nouveauté : une seule ramette, sans retour une fois qu'elle a touché un ennui (un tir raté se ramasse).
+    // Bourrage (1er, carton) et Accusé (3e, trappe) : à qui la donner ? +500 si on finit sans l'utiliser.
+    difficulty: { chaseSpeed: 54, patrolSpeed: 52, keepCups: true, tips: false },
+    floors: [790, 610, 450, 290],
+    start: { floor: 0, x: 340 },
+    stairs: [
+      { from: 0, bx: 380, tx: 480 },
+      { from: 1, bx: 220, tx: 110 },
+      { from: 2, bx: 360, tx: 470 },
+    ],
+    doors: [],
+    traps: [{ floor: 3, x: 270 }],
+    finale: 'poster',
+    family: [
+      { who: 'charlie', kind: 'floor', floor: 0, x: 440, delay: 300, stay: 4500, say: 'Papa, c’est la dernière ramette ! Garde-la pour le plus coriace.' },
+      { who: 'eugenie', kind: 'window', floor: 2, x: 250, say: 'Un café avant le concert ?', gift: 'espresso' },
+    ],
+    cups: [
+      [0, 120], [0, 470],
+      [1, 60], [1, 150], [1, 300],
+      [2, 60], [2, 200], [2, 420],
+      [3, 60], [3, 480],
+    ],
+    reams: [{ floor: 0, x: 290, once: true }],
+    boxes: [{ floor: 1, x: 360 }],
+    enemies: [
+      { type: 'gobetout', floor: 0, x: 150, a: 60, b: 215 },
+      { type: 'bourrage', floor: 1, x: 90 },
+      { type: 'pourriel', floor: 2, x: 330, waitFloor: 2 },
+      { type: 'accuse', floor: 3 },
+    ],
+  },
 ];

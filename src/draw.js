@@ -131,6 +131,7 @@ const SKY = {
   afternoon: { top: 0x7d8fc2, bottom: 0xf7b968, city: 0x6a5d78, lit: 0.08 },
   noon: { top: 0x2f8fe0, bottom: 0xc6ecff, city: 0x7d9cba, lit: 0.0 },
   evening: { top: 0x332463, bottom: 0xf0875a, city: 0x231a3f, lit: 0.45 },
+  fog: { top: 0x3c4a66, bottom: 0x9aa7bd, city: 0x4d5a73, lit: 0.3 },
   blackout: { top: 0x0b1029, bottom: 0x1c2550, city: 0x0a0e20, lit: 0 },
   autumn: { top: 0x6b5a8e, bottom: 0xf2a65a, city: 0x5c4560, lit: 0.12 },
   snow: { top: 0x9fb8d4, bottom: 0xeaf1f9, city: 0x7d8ca6, lit: 0.06 },
@@ -150,6 +151,13 @@ export function drawBackground(scene, moon = true, time = 'night') {
     // plein soleil, haut dans le ciel
     g.fillStyle(0xfff6c0, 0.35); g.fillCircle(W - 120, H * 0.24, 80);
     g.fillStyle(0xfff3c4, 1); g.fillCircle(W - 120, H * 0.24, 52);
+  } else if (time === 'fog') {
+    // réverbères qui percent la brume
+    for (const lx of [40, 170, W - 150, W - 30]) {
+      g.fillStyle(0xffe3a0, 0.18); g.fillCircle(lx, H - 300, 34);
+      g.fillStyle(0x2a3245, 1); g.fillRect(lx - 2, H - 300, 4, 300);
+      g.fillStyle(0xffe3a0, 1); g.fillCircle(lx, H - 302, 6);
+    }
   } else if (time === 'blackout') {
     // panne : plus une fenêtre allumée, seulement la pleine lune et les étoiles
     const st = new Phaser.Math.RandomDataGenerator(['etoiles']);

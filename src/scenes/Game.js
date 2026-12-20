@@ -43,6 +43,7 @@ export class Game extends Phaser.Scene {
     this.deaths = data.deaths ?? 0;
     this.lit = data.lit ?? false; // tableau électrique levé (garde sa valeur après une chute)
     this.darkDeaths = data.darkDeaths ?? 0;
+    this.reamUsed = data.reamUsed ?? false; // ramette unique (niveau 11) déjà utilisée sur un ennui
     // une partie commence quand on part de zéro ; elle continue de niveau en niveau
     if (this.score === 0 && this.deaths === 0 && this.kept.length === 0) this.registry.set('runStart', Date.now());
   }
@@ -69,7 +70,7 @@ export class Game extends Phaser.Scene {
     makeTextures(this);
     drawBackground(this, false, L.time);
     this.rain = null;
-    if (L.time === 'rain' || L.time === 'snow' || L.time === 'autumn') this.startRain(L.time === 'rain' ? false : L.time);
+    if (L.time === 'rain' || L.time === 'snow' || L.time === 'autumn' || L.time === 'fog') this.startRain(L.time === 'rain' ? false : L.time);
     drawBuilding(this, L);
     this.holes = L.holes ?? [];
     // la scène est réutilisée d'un niveau à l'autre : rien du noir précédent ne doit survivre
@@ -122,6 +123,9 @@ export class Game extends Phaser.Scene {
     }));
 
     this.reams = (L.reams ?? []).map((r) => ({ ...r, taken: false, img: this.add.image(r.x, L.floors[r.floor] + 2, 'ream').setOrigin(0.5, 1).setDepth(3) }));
+    this.onceReam = this.reams.find((r) => r.once) ?? null;
+    if (this.onceReam && this.reamUsed) { this.onceReam.taken = true; this.onceReam.img.setVisible(false); }
+    if (L.finale === 'poster') this.drawCopier();
     this.shots = [];
     this.carryImg = this.add.image(0, 0, 'ream').setScale(0.7).setDepth(8).setVisible(false);
     this.enemies = L.enemies.map((e) => this.spawnEnemy(e));
@@ -219,6 +223,10 @@ export class Game extends Phaser.Scene {
     this.voiceText = this.add.text(W / 2, 146, voiceOn() ? 'j’écoute…' : '', { fontFamily: FONT, fontSize: '17px', fontStyle: 'bold', color: '#f2b84b' }).setOrigin(0.5).setDepth(60);
     this.add.image(44, 100, 'cup').setScale(0.7);
     this.cupText = this.add.text(68, 100, '', { fontFamily: FONT, fontSize: '23px', fontStyle: 'bold', color: '#f2b84b' }).setOrigin(0, 0.5);
+    if (this.onceReam) {
+      this.reamIcon = this.add.image(44, 134, 'ream').setScale(0.55);
+      this.reamText = this.add.text(64, 134, '', { fontFamily: FONT, fontSize: '19px', fontStyle: 'bold', color: '#fff6e6' }).setOrigin(0, 0.5);
+    }
     this.hearts = [];
     for (let i = 0; i < 5; i++) this.hearts.push(this.add.image(W / 2 - 76 + i * 38, 100, 'heart').setScale(1));
     this.powerBar = this.add.graphics().setDepth(61);
@@ -231,6 +239,7 @@ export class Game extends Phaser.Scene {
     this.cupText.setText(`${this.taken}/${this.cups.length}${stolen ? ` · ${stolen} chipé${stolen > 1 ? 's' : ''}` : ''}`);
     this.hearts.forEach((h, i) => h.setAlpha(i < this.lives ? 1 : 0.18));
     this.scoreText.setText(`${this.score} pts`);
+    if (this.reamText) { this.reamText.setText(this.reamUsed ? '×0' : '×1'); this.reamIcon.setAlpha(this.reamUsed ? 0.3 : 1); this.reamText.setAlpha(this.reamUsed ? 0.5 : 1); }
   }
 
   // Zone de commande sous l'immeuble, à portée de pouce en tenant le téléphone d'une main.
@@ -362,7 +371,7 @@ export class Game extends Phaser.Scene {
     this.updateBoxes(dt);
     this.updateShots(dt);
     this.updateRain(dt);
-    const hop = this.player.carry ? 'LANCE' : this.player.state === 'walk' && this.ropeNear(this.player) ? 'CORDE' : 'HOP';
+    const hop = this.player.carry ? 'LANCE' : this.onceReamNear(this.player) ? 'PRENDS' : this.player.state === 'walk' && this.ropeNear(this.player) ? 'CORDE' : 'HOP';
     if (this.hopLabel && this.hopLabel.text !== hop) this.hopLabel.setText(hop).setFontSize(hop === 'HOP' ? 24 : 19);
     if (hop === 'CORDE') this.tip('rope', 'Près du trou, HOP devient CORDE : João se balance de l’autre côté.');
     if (this.player.carry) this.carryImg.setPosition(this.player.x, this.player.spr.y - 240 * this.joaoScale - 16);
@@ -441,6 +450,8 @@ export class Game extends Phaser.Scene {
       if (!this.actLock && (inp.act || (inp.throw && p.carry))) {
         this.actLock = true;
         if (p.carry) { this.throwReam(p); return; }
+        const once = this.onceReamNear(p);
+        if (once) { this.pickReam(p, once); return; }
         const hole = this.ropeNear(p);
         if (hole) { this.voice.goal = null; this.voice.move = 0; return this.enterRope(p, hole); }
         p.jump = { t: 0 };
@@ -509,6 +520,43 @@ export class Game extends Phaser.Scene {
     g.lineStyle(2, COL.ink, 1); g.strokeRect(o.x - 4, F[o.top] - room + 20, 8, F[o.bottom] - F[o.top] + room - 20);
     // plaque rouge en haut, pour le repérer
     g.fillStyle(0xe0453a, 1); g.fillCircle(o.x, F[o.top] - room + 34, 9); g.lineStyle(3, COL.ink, 1); g.strokeCircle(o.x, F[o.top] - room + 34, 9);
+  }
+
+  // ---------- photocopieuse et affiche du concert (niveau 11) ----------
+  drawCopier() {
+    const y = this.L.floors[0], x = 80;
+    const g = this.add.graphics().setDepth(3);
+    g.lineStyle(3, COL.ink, 1);
+    g.fillStyle(0xcfd4de, 1); g.fillRoundedRect(x - 30, y - 64, 60, 64, 6); g.strokeRoundedRect(x - 30, y - 64, 60, 64, 6);
+    g.fillStyle(0x8d93a6, 1); g.fillRect(x - 34, y - 72, 68, 10); g.strokeRect(x - 34, y - 72, 68, 10);
+    g.fillStyle(0x5fbf6a, 1); g.fillCircle(x + 18, y - 50, 4);
+    g.fillStyle(0xffffff, 1); g.fillRect(x - 20, y - 30, 40, 6); g.strokeRect(x - 20, y - 30, 40, 6);
+    this.copierX = x;
+  }
+
+  poster() {
+    const y = this.L.floors[0], x = this.copierX ?? 80;
+    sfx.copy?.();
+    // si la ramette n'a pas servi, c'est elle qui part dans la photocopieuse
+    const r = this.onceReam;
+    if (r && !this.reamUsed) {
+      const src = this.player.carry === r ? this.carryImg : r.img;
+      const img = this.add.image(src.visible ? src.x : x + 60, src.visible ? src.y : y - 80, 'ream').setDepth(30);
+      src.setVisible(false);
+      this.tweens.add({ targets: img, x, y: y - 74, scale: 0.5, duration: 600, ease: 'Quad.in', onComplete: () => img.destroy() });
+    }
+    const sheet = this.add.container(x, y - 30).setDepth(43).setScale(0.15);
+    const bg = this.add.rectangle(0, 0, 260, 180, 0xfff6e6).setStrokeStyle(4, COL.ink);
+    const t1 = this.add.text(0, -54, '★ CONCERT ★', { fontFamily: FONT, fontSize: '26px', fontStyle: 'bold', color: '#e0453a' }).setOrigin(0.5);
+    const t2 = this.add.text(0, 2, 'Demain soir\nsur le toit !', { fontFamily: FONT, fontSize: '22px', fontStyle: 'bold', color: '#172040', align: 'center' }).setOrigin(0.5);
+    const t3 = this.add.text(0, 62, '♪ ♫ ♪', { fontFamily: FONT, fontSize: '22px', color: '#f2b84b' }).setOrigin(0.5);
+    sheet.add([bg, t1, t2, t3]);
+    this.tweens.add({ targets: sheet, delay: 700, x: W / 2, y: this.topY + 300, scale: 1, angle: { from: -30, to: -4 }, duration: 900, ease: 'Back.out' });
+    this.tweens.add({ targets: sheet, delay: 1700, angle: 4, duration: 700, yoyo: true, repeat: 2, ease: 'Sine.inOut' });
+    [['eugenie_0', 0.95, 200], ['charlie_0', 0.8, 250], ['popcorn_face', 0.9 * 240 / 150 * 0.62, 295]].forEach(([k, s, px], i) => {
+      const img = this.add.image(px, y + 2, k).setOrigin(0.5, 1).setScale(this.joaoScale * s).setDepth(7).setAlpha(0);
+      this.tweens.add({ targets: img, alpha: 1, delay: 300 + i * 150, duration: 250 });
+    });
   }
 
   // ---------- panne de courant + tableau électrique (niveau 10) ----------
@@ -878,6 +926,17 @@ export class Game extends Phaser.Scene {
     const r = this.rain;
     if (!r) return;
     r.g.clear();
+    if (r.snow === 'fog') {
+      // bandes de brume qui glissent lentement devant la ville
+      for (const [i, d] of r.drops.slice(0, 9).entries()) {
+        d.x += (14 + (i % 3) * 8) * dt;
+        if (d.x > W + 220) d.x = -220;
+        const y = 120 + i * (H - 200) / 9;
+        r.g.fillStyle(0xdfe6f0, 0.1); r.g.fillEllipse(d.x, y, 420, 46);
+        r.g.fillStyle(0xdfe6f0, 0.07); r.g.fillEllipse(d.x + 140, y + 18, 300, 30);
+      }
+      return;
+    }
     if (r.snow === 'autumn') {
       for (const d of r.drops) {
         d.y += d.v * dt * 0.1; d.ph += dt * 2.2;
@@ -971,6 +1030,21 @@ export class Game extends Phaser.Scene {
   }
 
   // ---------- ramettes ----------
+  onceReamNear(p) {
+    if (p.carry || p.state !== 'walk' || p.jump) return null;
+    return this.reams.find((r) => r.once && !r.taken && r.floor === p.floor && Math.abs(r.x - p.x) <= 26) ?? null;
+  }
+
+  pickReam(p, r) {
+    r.taken = true;
+    p.carry = r;
+    r.img.setVisible(false);
+    this.carryImg.setVisible(true);
+    sfx.bip();
+    this.tipBox?.destroy(); this.tipBox = null;
+    this.tip(r.once ? 'ream_carry' : 'ream', 'Une ramette ! Appuie sur HOP pour la lancer : l’ennui touché est sonné 4 s.');
+  }
+
   throwReam(p) {
     const r = p.carry;
     p.carry = null;
@@ -989,8 +1063,24 @@ export class Game extends Phaser.Scene {
       if (e) this.stunEnemy(e);
       if (e || sh.x < MIN_X - 20 || sh.x > MAX_X + 20) {
         sh.done = true;
+        if (sh.r.once && !e) {
+          // tir raté : la dernière ramette tombe au sol, on peut la ramasser à nouveau
+          const x = Phaser.Math.Clamp(sh.x, MIN_X + 10, MAX_X - 10);
+          sh.img.destroy();
+          sh.r.x = x; sh.r.taken = false;
+          sh.r.img.setPosition(x, this.L.floors[sh.floor] + 2).setVisible(true).setScale(1).setAngle(0).setDepth(6); // devant la photocopieuse
+          sh.r.floor = sh.floor;
+          this.tweens.add({ targets: sh.r.img, angle: { from: -25, to: 0 }, duration: 300, ease: 'Bounce.out' });
+          this.tip('ream_miss', 'Raté ! Pas grave : ramasse la ramette et retente.');
+          continue;
+        }
         this.paperBurst(sh.x, sh.img.y);
         sh.img.destroy();
+        if (sh.r.once) {
+          this.reamUsed = true; this.refreshHud();
+          this.tip('ream_used', 'C’était la dernière ramette : il n’y en a plus !');
+          continue;
+        }
         // la ramette réapparaît à sa place : on peut toujours en relancer une
         this.time.delayedCall(5000, () => {
           sh.r.taken = false;
@@ -1553,14 +1643,9 @@ export class Game extends Phaser.Scene {
     }
     for (const r of this.reams) {
       if (r.taken || p.carry || r.floor !== p.floor || p.state !== 'walk' || Math.abs(r.x - p.x) > 26) continue;
-      r.taken = true;
-      p.carry = r;
-      r.img.setVisible(false);
-      this.carryImg.setVisible(true);
-      sfx.bip();
-      this.tipBox?.destroy(); this.tipBox = null;
-      this.tip('ream', 'Une ramette ! Appuie sur HOP pour la lancer : l’ennui touché est sonné 4 s.');
-    }
+      if (r.once) { this.tip('ream_once', 'La dernière ramette ! HOP pour la prendre, ou laisse-la : +500 si tu finis sans elle.'); continue; }
+      this.pickReam(p, r);
+      }
     for (const c of this.cups) {
       if (c.taken || c.hidden || c.stolen || c.floor !== p.floor || p.state !== 'walk') continue;
       if (Math.abs(c.x - p.x) < 26) {
@@ -1604,7 +1689,7 @@ export class Game extends Phaser.Scene {
         this.cameras.main.fadeOut(300, 23, 32, 64);
         const kept = this.diff.keepCups ? this.cups.map((c, i) => (c.taken ? i : -1)).filter((i) => i >= 0) : [];
         const score = this.diff.keepCups ? this.scoreAtStart + kept.length * 100 : this.scoreAtStart;
-        this.time.delayedCall(320, () => this.scene.restart({ level: this.levelIndex, lives, score, kept, scoreAtStart: this.scoreAtStart, deaths: this.deaths + 1, lit: this.lit, darkDeaths: this.darkDeaths + (this.diedInDark ? 1 : 0) }));
+        this.time.delayedCall(320, () => this.scene.restart({ level: this.levelIndex, lives, score, kept, scoreAtStart: this.scoreAtStart, deaths: this.deaths + 1, lit: this.lit, reamUsed: this.reamUsed, darkDeaths: this.darkDeaths + (this.diedInDark ? 1 : 0) }));
       } else {
         this.lives = 0;
         this.refreshHud();
@@ -1615,6 +1700,13 @@ export class Game extends Phaser.Scene {
 
   win() {
     this.ended = true;
+    if (this.onceReam && !this.reamUsed) {
+      this.score += 500; this.refreshHud();
+      const t = this.add.text(W / 2, this.topY + 160, 'Ramette économisée ! +500', {
+        fontFamily: FONT, fontSize: '20px', fontStyle: 'bold', color: '#3a1f2b', backgroundColor: '#f2b84b', padding: { x: 10, y: 6 },
+      }).setOrigin(0.5).setDepth(42);
+      this.tweens.add({ targets: t, y: t.y - 20, alpha: 0, delay: 1800, duration: 500, onComplete: () => t.destroy() });
+    }
     saveWin(this.levelIndex, this.score, LEVELS.length);
     stopMusic();
     if (this.deaths === 0) bumpAssist(-1);
@@ -1629,6 +1721,7 @@ export class Game extends Phaser.Scene {
     if (this.L.finale === 'snowman') this.snowman();
     if (this.L.finale === 'bridge') this.bridge();
     if (this.L.finale === 'lights') this.cityLights();
+    if (this.L.finale === 'poster') this.poster();
     // la scène de fin a le temps d'être vue avant le panneau
     this.time.delayedCall(this.L.finale ? 2800 : 1300, () => {
       const next = LEVELS[this.levelIndex + 1];
