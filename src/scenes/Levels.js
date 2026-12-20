@@ -4,6 +4,7 @@ import { FONT, COL, makeTextures, drawBackground, drawIcon } from '../draw.js';
 import { LEVELS, W, H, Z, SAFE } from '../levels.js';
 import { loadProgress } from '../progress.js';
 import { ouvrirClassement } from '../classement.js';
+import { ouvrirCommentJouer } from '../aide.js';
 
 // Choix du niveau : on reprend où on s'était arrêté, ou on rejoue un niveau déjà gagné.
 export class Levels extends Phaser.Scene {
@@ -26,6 +27,12 @@ export class Levels extends Phaser.Scene {
     cup.fillStyle(0xfff6e6, 1); cup.fillCircle(W - 52, top + 4, 25);
     this.add.text(W - 52, top + 5, '🏆', { fontSize: '24px' }).setOrigin(0.5);
     this.add.zone(W - 52, top + 4, 58, 58).setInteractive({ useHandCursor: true }).on('pointerdown', () => { sfx.bip(); ouvrirClassement(); });
+    const aide = this.add.graphics();
+    aide.fillStyle(0xfff6e6, 1); aide.fillCircle(W - 118, top + 4, 25);
+    drawIcon(aide, 'help', W - 118, top + 4, 1.1, COL.ink);
+    this.add.zone(W - 118, top + 4, 58, 58).setInteractive({ useHandCursor: true }).on('pointerdown', () => {
+      sfx.bip(); ouvrirCommentJouer((k) => this.textures.getBase64(k), this.sys.game.device.input.touch);
+    });
     this.add.text(W / 2, top + 80, 'Choisis ton niveau', { fontFamily: FONT, fontSize: '34px', fontStyle: 'bold', color: '#fff6e6', stroke: '#3a1f2b', strokeThickness: 8 }).setOrigin(0.5);
 
     // les cartes se resserrent quand les niveaux s'ajoutent, pour tenir sur un petit écran
@@ -49,6 +56,7 @@ export class Levels extends Phaser.Scene {
       if (!open) return;
       if (isNext) this.tweens.add({ targets: card, alpha: 0.85, duration: 700, yoyo: true, repeat: -1 });
       this.add.zone(W / 2, y, W - 80, ch).setInteractive({ useHandCursor: true }).on('pointerdown', () => {
+        if (document.querySelector('.jj-voile.ouvert')) return;
         sfx.start();
         this.scene.start('Game', { level: i, lives: 5, score: 0 });
       });

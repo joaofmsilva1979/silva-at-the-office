@@ -81,6 +81,14 @@ export function makeTextures(scene) {
   g.strokeCircle(8, 9, 6); g.strokeCircle(18, 9, 6);
   g.fillCircle(8, 9, 4.5); g.fillCircle(18, 9, 4.5);
   g.generateTexture('heart', 26, 26);
+  g.clear();
+
+  // plaque de trappe (pour l'aide)
+  g.fillStyle(COL.gold); g.fillRect(2, 10, 56, 9);
+  g.fillStyle(COL.ink);
+  for (let i = 0; i < 56; i += 12) g.fillTriangle(2 + i, 19, 8 + i, 10, 12 + i, 19);
+  g.lineStyle(2, COL.ink); g.strokeRect(2, 10, 56, 9);
+  g.generateTexture('trap', 60, 28);
   g.destroy();
 }
 
@@ -236,6 +244,11 @@ export function drawIcon(g, type, x, y, s, color, off = false) {
       g.lineBetween(x + 6 * s, y - 5 * s, x + 14 * s, y + 5 * s);
       g.lineBetween(x + 14 * s, y - 5 * s, x + 6 * s, y + 5 * s);
     }
+  } else if (type === 'help') {
+    g.lineStyle(4 * s, color, 1);
+    g.beginPath(); g.arc(x, y - 4 * s, 6.5 * s, Math.PI * 1.05, Math.PI * 0.45, false); g.strokePath();
+    g.lineBetween(x + 2.4 * s, y + 2 * s, x, y + 5 * s);
+    g.fillCircle(x, y + 11 * s, 2.6 * s);
   } else if (type === 'mic') {
     g.fillRoundedRect(x - 5 * s, y - 13 * s, 10 * s, 17 * s, 5 * s);
     g.beginPath(); g.arc(x, y - 2 * s, 9 * s, 0.1, Math.PI - 0.1); g.strokePath();

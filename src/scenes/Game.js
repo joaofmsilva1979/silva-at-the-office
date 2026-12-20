@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { ouvrirFiche, ficheVue, aideVue, aideOuverte } from '../aide.js';
 import { LEVELS, W, H, OY, Z, SAFE, MIN_X, MAX_X } from '../levels.js';
 import { sfx, isMuted, toggleMute, startMusic, stopMusic, setMusicRate } from '../sfx.js';
 import { saveWin, getAssist, bumpAssist } from '../progress.js';
@@ -143,6 +144,22 @@ export class Game extends Phaser.Scene {
     this.buildTouchPad();
 
     this.cameras.main.fadeIn(350, 23, 32, 64);
+    // fiche du niveau (et « Comment jouer » au tout premier lancement) : le jeu attend « Go ! »
+    this.hold = false;
+    if (!aideVue() || !ficheVue(this.L.num)) this.showFiche(false);
+  }
+
+  texB64(k) { return this.textures.exists(k) ? this.textures.getBase64(k) : ''; }
+
+  showFiche(relire) {
+    if (this.hold || this.ended) return;
+    this.hold = true;
+    Object.keys(this.touch).forEach((k) => { this.touch[k] = false; });
+    ouvrirFiche(this.L, (k) => this.texB64(k), this.sys.game.device.input.touch, () => {
+      this.hold = false;
+      this.actLock = true; // l'espace ou le toucher qui ferme la fiche ne fait pas sauter João
+      if (!relire) this.startedAt = this.time.now; // la famille et les conseils comptent depuis « Go ! »
+    }, relire);
   }
 
   spawnEnemy(e) {
@@ -167,7 +184,8 @@ export class Game extends Phaser.Scene {
     const panel = this.add.graphics();
     panel.fillStyle(0x0d1226, 0.82);
     panel.fillRoundedRect(12, 10, W - 24, 122, 22);
-    this.add.text(32, 44, `Niveau ${this.L.num} · ${this.L.name}`, { fontFamily: FONT, fontSize: '21px', fontStyle: 'bold', color: '#fff6e6' }).setOrigin(0, 0.5);
+    const titre = this.add.text(32, 44, `Niveau ${this.L.num} · ${this.L.name}`, { fontFamily: FONT, fontSize: '21px', fontStyle: 'bold', color: '#fff6e6' }).setOrigin(0, 0.5);
+    for (let fs = 20; titre.width > W - 240 && fs >= 14; fs--) titre.setFontSize(fs); // laisse la place aux 3 boutons
     // boutons ronds de 50 (cible tactile Apple 44 / Google 48), 16 d'écart, icônes dessinées
     const btn = (x, type, isOff, onTap) => {
       const g = this.add.graphics();
@@ -180,7 +198,8 @@ export class Game extends Phaser.Scene {
       this.add.zone(x, 44, 58, 58).setInteractive({ useHandCursor: true }).on('pointerdown', () => paint(onTap()));
     };
     btn(W - 48, 'sound', isMuted(), () => toggleMute());
-    btn(W - 114, 'home', false, () => { this.scene.start('Levels'); return false; });
+    btn(W - 110, 'home', false, () => { if (!aideOuverte()) this.scene.start('Levels'); return false; });
+    btn(W - 172, 'help', false, () => { this.showFiche(true); return false; });
     this.voiceText = this.add.text(W / 2, 146, voiceOn() ? 'j’écoute…' : '', { fontFamily: FONT, fontSize: '17px', fontStyle: 'bold', color: '#f2b84b' }).setOrigin(0.5).setDepth(60);
     this.add.image(44, 100, 'cup').setScale(0.7);
     this.cupText = this.add.text(68, 100, '', { fontFamily: FONT, fontSize: '23px', fontStyle: 'bold', color: '#f2b84b' }).setOrigin(0, 0.5);
@@ -307,6 +326,7 @@ export class Game extends Phaser.Scene {
 
   // ---------- boucle ----------
   update(_, dtMs) {
+    if (this.hold) return; // fiche ouverte : tout attend
     const dt = Math.min(dtMs, 50) / 1000;
     if (this.invuln > 0) {
       this.invuln -= dtMs;
