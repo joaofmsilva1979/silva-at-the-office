@@ -97,6 +97,15 @@ export function makeTextures(scene) {
   g.fillStyle(0x0b0f1f); g.fillEllipse(30, 40, 34, 9);
   g.fillStyle(0xe0453a); g.fillCircle(30, 12, 7); g.strokeCircle(30, 12, 7);
   g.generateTexture('pole', 60, 70);
+  g.clear();
+
+  // corde au-dessus du trou (pour la fiche)
+  g.fillStyle(0x8a5a3a); g.fillRect(4, 4, 52, 7);
+  g.lineStyle(4, 0xb8864b); g.lineBetween(30, 10, 30, 44);
+  g.fillStyle(0x0b0f1f); g.fillRect(14, 56, 32, 8);
+  g.fillStyle(0xf2c230); g.fillRect(4, 44, 8, 20); g.fillRect(48, 44, 8, 20);
+  g.fillStyle(COL.ink); g.fillRect(4, 50, 8, 5); g.fillRect(48, 50, 8, 5);
+  g.generateTexture('rope', 60, 70);
   g.destroy();
 }
 
@@ -107,6 +116,7 @@ const SKY = {
   afternoon: { top: 0x7d8fc2, bottom: 0xf7b968, city: 0x6a5d78, lit: 0.08 },
   noon: { top: 0x2f8fe0, bottom: 0xc6ecff, city: 0x7d9cba, lit: 0.0 },
   evening: { top: 0x332463, bottom: 0xf0875a, city: 0x231a3f, lit: 0.45 },
+  autumn: { top: 0x6b5a8e, bottom: 0xf2a65a, city: 0x5c4560, lit: 0.12 },
   snow: { top: 0x9fb8d4, bottom: 0xeaf1f9, city: 0x7d8ca6, lit: 0.06 },
   rain: { top: 0x46536e, bottom: 0x8e9cb3, city: 0x3a4459, lit: 0.22 },
   night: { top: COL.night1, bottom: COL.night2, city: 0x10162e, lit: 0.35 },
@@ -124,6 +134,8 @@ export function drawBackground(scene, moon = true, time = 'night') {
     // plein soleil, haut dans le ciel
     g.fillStyle(0xfff6c0, 0.35); g.fillCircle(W - 120, H * 0.24, 80);
     g.fillStyle(0xfff3c4, 1); g.fillCircle(W - 120, H * 0.24, 52);
+  } else if (time === 'autumn') {
+    g.fillStyle(0xffc46b, 0.7); g.fillCircle(90, H * 0.55, 56);
   } else if (time === 'snow') {
     g.fillStyle(0xffffff, 0.55); g.fillCircle(W - 110, H * 0.18, 40);
   } else if (time === 'morning' || time === 'afternoon') {

@@ -342,4 +342,42 @@ export const LEVELS = [
       { type: 'accuse', floor: 3, x: 300, a: 140, b: 468 },
     ],
   },
+  {
+    num: 9,
+    name: 'Chantier au 3e',
+    time: 'autumn',
+    // Nouveauté : la corde au-dessus d'un trou de chantier (barrières : on ne tombe jamais).
+    // Accusé garde l'autre côté : attendre qu'il s'éloigne, ou le sonner avec la ramette lancée par-dessus le trou.
+    difficulty: { chaseSpeed: 54, patrolSpeed: 52, keepCups: true, tips: false },
+    floors: [790, 570, 400, 250],
+    start: { floor: 1, x: 470 },
+    stairs: [
+      { from: 0, bx: 300, tx: 200 },
+      { from: 1, bx: 330, tx: 420 },
+      { from: 2, bx: 200, tx: 110 },
+    ],
+    holes: [{ floor: 3, a: 170, b: 240 }],
+    poles: [{ top: 3, bottom: 0, x: 482 }],
+    doors: [],
+    traps: [{ floor: 2, x: 260 }],
+    finale: 'bridge',
+    family: [
+      { who: 'charlie', kind: 'floor', floor: 3, x: 95, delay: 300, stay: 4500, say: 'Papa, attends que le chariot s’éloigne, puis HOP sur la corde !' },
+      { who: 'eugenie', kind: 'window', floor: 2, x: 380, say: 'Un café avant le chantier ?', gift: 'espresso' },
+    ],
+    cups: [
+      [0, 100], [0, 180], [0, 380],
+      [1, 160], [1, 400],
+      [2, 60], [2, 340],
+      [3, 140], [3, 360], [3, 420],
+    ],
+    reams: [{ floor: 3, x: 70 }],
+    boxes: [{ floor: 1, x: 260 }],
+    enemies: [
+      { type: 'gobetout', floor: 0, x: 140, a: 60, b: 250 },
+      { type: 'bourrage', floor: 1, x: 90 },
+      { type: 'pourriel', floor: 2, x: 300, waitFloor: 2 },
+      { type: 'accuse', floor: 3, x: 420, a: 320, b: 470 },
+    ],
+  },
 ];

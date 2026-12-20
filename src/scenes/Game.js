@@ -13,6 +13,8 @@ const JUMP_T = 0.62;
 const JUMP_H = 95;
 const STUN = 4;
 const POLE_T = 0.8; // glissade le long du poteau de pompier (s)
+const ROPE_T = 1; // balancement d'un bord du trou à l'autre (s)
+const ROPE_NEAR = 50; // distance à la barrière pour attraper la corde
 const POLE_HIT = 120; // à l'arrivée, le choc sonne les ennuis à cette distance
 const JOAO_SCALE = 0.52;
 const PAD_H = 186; // zone des boutons en bas
@@ -63,8 +65,10 @@ export class Game extends Phaser.Scene {
     makeTextures(this);
     drawBackground(this, false, L.time);
     this.rain = null;
-    if (L.time === 'rain' || L.time === 'snow') this.startRain(L.time === 'snow');
+    if (L.time === 'rain' || L.time === 'snow' || L.time === 'autumn') this.startRain(L.time === 'rain' ? false : L.time);
     drawBuilding(this, L);
+    this.holes = L.holes ?? [];
+    this.holes.forEach((h) => this.drawHole(h));
     (L.poles ?? []).forEach((o) => this.drawPole(o));
     L.doors.forEach((d) => drawDoor(this, d, L.floors[d.floor]));
     this.exit = L.exit ? this.buildExit(L.exit) : null;
@@ -311,8 +315,9 @@ export class Game extends Phaser.Scene {
     } else if (goal === 'door') {
       L.doors.filter((d) => d.floor === p.floor).forEach((d) => opts.push({ x: d.x, key: doorTo(d).floor > p.floor ? 'up' : 'down' }));
     }
-    opts.sort((a, b) => Math.abs(a.x - p.x) - Math.abs(b.x - p.x));
-    return opts[0] ?? null;
+    const ok = opts.filter((o) => this.sameSide(p.floor, p.x, o.x));
+    ok.sort((a, b) => Math.abs(a.x - p.x) - Math.abs(b.x - p.x));
+    return ok[0] ?? null;
   }
 
   steerVoice() {
@@ -340,8 +345,9 @@ export class Game extends Phaser.Scene {
     this.updateBoxes(dt);
     this.updateShots(dt);
     this.updateRain(dt);
-    const hop = this.player.carry ? 'LANCE' : 'HOP';
-    if (this.hopLabel && this.hopLabel.text !== hop) this.hopLabel.setText(hop).setFontSize(this.player.carry ? 19 : 24);
+    const hop = this.player.carry ? 'LANCE' : this.player.state === 'walk' && this.ropeNear(this.player) ? 'CORDE' : 'HOP';
+    if (this.hopLabel && this.hopLabel.text !== hop) this.hopLabel.setText(hop).setFontSize(hop === 'HOP' ? 24 : 19);
+    if (hop === 'CORDE') this.tip('rope', 'Près du trou, HOP devient CORDE : João se balance de l’autre côté.');
     if (this.player.carry) this.carryImg.setPosition(this.player.x, this.player.spr.y - 240 * this.joaoScale - 16);
     this.enemies.forEach((e) => this.updateEnemy(e, dt));
     if (!this.ended) this.checkPickups();
@@ -358,6 +364,7 @@ export class Game extends Phaser.Scene {
     const p = this.player, L = this.L, inp = this.input4();
     this.playerVx = 0;
     if (p.state === 'pole') return this.advancePole(p, dt);
+    if (p.state === 'rope') return this.advanceRope(p, dt);
     if (p.state === 'stairs') {
       this.advanceStairs(p, dt, STAIR_TIME);
       this.animateWalk(dt, true);
@@ -370,7 +377,7 @@ export class Game extends Phaser.Scene {
       if (vx) {
         p.dir = Math.sign(vx);
         const x0 = p.x;
-        p.x = Phaser.Math.Clamp(p.x + vx * dt, MIN_X, MAX_X);
+        p.x = this.blockHole(p.floor, x0, Phaser.Math.Clamp(p.x + vx * dt, MIN_X, MAX_X));
         if (p.x !== x0) this.playerVx = Math.sign(vx);
         this.tryKick(p);
       }
@@ -407,6 +414,8 @@ export class Game extends Phaser.Scene {
       if (!this.actLock && (inp.act || (inp.throw && p.carry))) {
         this.actLock = true;
         if (p.carry) { this.throwReam(p); return; }
+        const hole = this.ropeNear(p);
+        if (hole) { this.voice.goal = null; this.voice.move = 0; return this.enterRope(p, hole); }
         p.jump = { t: 0 };
         sfx.jump();
         this.tip('jump', 'Hop ! Retombe sur un ennui : il est sonné 4 s.');
@@ -473,6 +482,112 @@ export class Game extends Phaser.Scene {
     g.lineStyle(2, COL.ink, 1); g.strokeRect(o.x - 4, F[o.top] - room + 20, 8, F[o.bottom] - F[o.top] + room - 20);
     // plaque rouge en haut, pour le repérer
     g.fillStyle(0xe0453a, 1); g.fillCircle(o.x, F[o.top] - room + 34, 9); g.lineStyle(3, COL.ink, 1); g.strokeCircle(o.x, F[o.top] - room + 34, 9);
+  }
+
+  // ---------- trou de chantier + corde (niveau 9) ----------
+  // h = { floor, a, b } : trou entre a et b, barrières aux deux bords ; personne ne le traverse à pied
+  sameSide(floor, x1, x2) {
+    const h = this.holes?.find((o) => o.floor === floor);
+    return !h || (x1 < h.a) === (x2 < h.a);
+  }
+
+  blockHole(floor, x0, x) {
+    const h = this.holes?.find((o) => o.floor === floor);
+    if (!h) return x;
+    if (x0 <= h.a - 12) return Math.min(x, h.a - 12);
+    if (x0 >= h.b + 12) return Math.max(x, h.b + 12);
+    return x;
+  }
+
+  keepSide(e) {
+    if (e.sideX != null && e.floor === e.sideFloor) e.x = this.blockHole(e.floor, e.sideX, e.x);
+    e.sideX = e.x; e.sideFloor = e.floor;
+  }
+
+  ropeNear(p) {
+    const h = this.holes?.find((o) => o.floor === p.floor);
+    if (!h || p.jump) return null;
+    return (p.x < h.a && h.a - p.x <= ROPE_NEAR) || (p.x > h.b && p.x - h.b <= ROPE_NEAR) ? h : null;
+  }
+
+  drawHole(h) {
+    const F = this.L.floors, y = F[h.floor];
+    const room = F[h.floor] - (F[h.floor + 1] ?? F[h.floor] - (F[h.floor - 1] - F[h.floor]));
+    h.top = y - room + 20; h.cx = (h.a + h.b) / 2;
+    const g = this.add.graphics();
+    g.fillStyle(0x0b0f1f, 1); g.fillRect(h.a, y, h.b - h.a, 18);
+    g.fillStyle(0x3a2a20, 1); g.fillRect(h.a, y + 18, h.b - h.a, 6);
+    // barrières jaune et noir
+    [h.a - 8, h.b + 8].forEach((bx) => {
+      g.fillStyle(COL.ink, 1); g.fillRect(bx - 3, y - 40, 6, 40);
+      for (let i = 0; i < 4; i++) { g.fillStyle(i % 2 ? COL.ink : 0xf2c230, 1); g.fillRect(bx - 9, y - 38 + i * 7, 18, 7); }
+      g.lineStyle(2, COL.ink, 1); g.strokeRect(bx - 9, y - 38, 18, 28);
+    });
+    // sacs de plâtre
+    g.fillStyle(0xe8e2d4, 1); g.lineStyle(2, COL.ink, 1);
+    g.fillRoundedRect(h.a - 52, y - 16, 28, 16, 5); g.strokeRoundedRect(h.a - 52, y - 16, 28, 16, 5);
+    // poutre et corde
+    g.fillStyle(0x8a5a3a, 1); g.fillRect(h.a - 20, h.top - 8, h.b - h.a + 40, 10);
+    this.ropeG = this.add.graphics().setDepth(6);
+    this.drawRope(h, h.cx, y - room * 0.45);
+  }
+
+  drawRope(h, x, y) {
+    const g = this.ropeG;
+    g.clear();
+    g.lineStyle(4, 0xb8864b, 1); g.lineBetween(h.cx, h.top, x, y);
+    g.fillStyle(0xb8864b, 1); g.fillCircle(x, y, 4);
+  }
+
+  enterRope(p, h) {
+    const toRight = p.x < h.a;
+    p.state = 'rope';
+    p.dir = toRight ? 1 : -1;
+    p.rope = { h, t: 0, x0: p.x, x1: Phaser.Math.Clamp(toRight ? h.b + 40 : h.a - 40, MIN_X, MAX_X) };
+    sfx.rope();
+  }
+
+  advanceRope(p, dt) {
+    const r = p.rope, h = r.h, F = this.L.floors;
+    r.t = Math.min(1, r.t + dt / ROPE_T);
+    const k = 0.5 - Math.cos(r.t * Math.PI) / 2;
+    p.x = Phaser.Math.Linear(r.x0, r.x1, k);
+    // João se soulève un peu au milieu, sans toucher le plafond
+    const head = 240 * this.joaoScale;
+    const lift = Math.sin(r.t * Math.PI) * Phaser.Math.Clamp(F[h.floor] - h.top - head - 6, 0, 26);
+    p.y = F[h.floor] - lift;
+    p.spr.setTexture('joao_eureka').setFlipX(p.dir < 0).setPosition(p.x, p.y + 4);
+    this.drawRope(h, p.x, p.y - head + 10);
+    if (r.t < 1) return;
+    p.y = F[h.floor]; p.state = 'walk'; p.rope = null;
+    p.spr.setPosition(p.x, p.y + 4);
+    this.drawRope(h, h.cx, F[h.floor] - (F[h.floor] - h.top) * 0.45);
+    this.actLock = true;
+  }
+
+  // fin du niveau 9 : la passerelle se pose sur le trou, la famille traverse
+  bridge() {
+    const h = this.holes[0];
+    if (!h) return;
+    const y = this.L.floors[h.floor];
+    this.enemies.filter((e) => !e.out && e.floor === h.floor).forEach((e) => { e.out = true; this.tweens.add({ targets: e.spr, alpha: 0, duration: 400 }); });
+    const plank = this.add.graphics().setDepth(5);
+    plank.fillStyle(0xc98b4f, 1); plank.fillRect(h.a - 14, -4, h.b - h.a + 28, 10);
+    plank.lineStyle(3, COL.ink, 1); plank.strokeRect(h.a - 14, -4, h.b - h.a + 28, 10);
+    plank.y = h.top;
+    this.tweens.add({ targets: plank, y, duration: 600, ease: 'Bounce.out' });
+    [['eugenie_0', 0.95], ['charlie_0', 0.8], ['popcorn_face', 0.9 * 240 / 150 * 0.62]].forEach(([k, s], i) => {
+      const img = this.add.image(h.a - 60 - i * 40, y + 2, k).setOrigin(0.5, 1).setScale(this.joaoScale * s).setDepth(7).setAlpha(0);
+      this.tweens.add({ targets: img, alpha: 1, delay: 500 + i * 150, duration: 250 });
+      this.tweens.add({ targets: img, x: h.b + 40 + (2 - i) * 40, delay: 800 + i * 200, duration: 1300, ease: 'Sine.inOut' });
+    });
+    const conf = this.add.graphics().setDepth(41);
+    const bits = Array.from({ length: 40 }, () => ({ x: h.cx + (Math.random() - 0.5) * 200, y: y - 120 - Math.random() * 60, v: 60 + Math.random() * 90, c: [0xe0453a, 0xf2b84b, 0x5fbf6a, 0x4f8fd8, 0xffffff][Math.floor(Math.random() * 5)] }));
+    this.time.addEvent({ delay: 30, repeat: 90, callback: () => { conf.clear(); bits.forEach((b) => { b.y += b.v * 0.03; b.x += Math.sin(b.y / 12) * 0.8; conf.fillStyle(b.c, 1); conf.fillRect(b.x, b.y, 5, 3); }); } });
+    const t = this.add.text(Math.max(MIN_X + 80, h.cx), h.top + 6, 'Chantier terminé !', {
+      fontFamily: FONT, fontSize: '18px', fontStyle: 'bold', color: '#3a1f2b', backgroundColor: '#fff6e6', padding: { x: 10, y: 5 },
+    }).setOrigin(0.5, 0).setDepth(42).setAlpha(0);
+    this.tweens.add({ targets: t, alpha: 1, delay: 900, duration: 200 });
   }
 
   enterPole(p, o) {
@@ -613,7 +728,7 @@ export class Game extends Phaser.Scene {
   }
 
   // ---------- averse ----------
-  startRain(snow = false) {
+  startRain(snow = false) { // snow : 'snow' (flocons) ou 'autumn' (feuilles)
     const H2 = H;
     this.rain = { snow, g: this.add.graphics(), drops: Array.from({ length: snow ? 60 : 70 }, () => ({ x: Math.random() * W, y: Math.random() * H2, v: 520 + Math.random() * 260, ph: Math.random() * 6 })) };
     if (snow) return;
@@ -624,6 +739,15 @@ export class Game extends Phaser.Scene {
     const r = this.rain;
     if (!r) return;
     r.g.clear();
+    if (r.snow === 'autumn') {
+      for (const d of r.drops) {
+        d.y += d.v * dt * 0.1; d.ph += dt * 2.2;
+        if (d.y > H) { d.y = -10; d.x = Math.random() * W; }
+        r.g.fillStyle([0xd9652b, 0xe8a23a, 0xb8432a][Math.floor(d.v) % 3], 0.9);
+        r.g.fillEllipse(d.x + Math.sin(d.ph) * 18, d.y, 9, 5 + Math.sin(d.ph * 2) * 2);
+      }
+      return;
+    }
     if (r.snow) {
       r.g.fillStyle(0xffffff, 0.85);
       for (const d of r.drops) {
@@ -866,6 +990,7 @@ export class Game extends Phaser.Scene {
       const dx = goal - e.x;
       if (Math.abs(dx) > 2) { e.dir = Math.sign(dx); e.x += e.dir * Math.min(Math.abs(dx), e.speed * dt); }
     }
+    if (e.state === 'walk') this.keepSide(e);
     if (e.state === 'walk') {
       const t = this.traps.find((t) => t.open > 0 && t.floor === e.floor && Math.abs(e.x - t.x) < 16);
       if (t) return this.trapEnemy(e, t);
@@ -1314,7 +1439,7 @@ export class Game extends Phaser.Scene {
 
   checkHits() {
     const p = this.player;
-    if (p.state === 'door' || p.state === 'pole' || p.jump) return;
+    if (p.state === 'door' || p.state === 'pole' || p.state === 'rope' || p.jump) return;
     for (const e of this.enemies) {
       if (e.out || e.trapped || e.stun > 0 || e.waitFloor != null) continue;
       if (Math.abs(e.x - p.x) < 28 && Math.abs(e.y - p.y) < 40) {
@@ -1362,6 +1487,7 @@ export class Game extends Phaser.Scene {
     if (this.L.finale === 'picnic') this.picnic();
     if (this.L.finale === 'rainbow') this.rainbow();
     if (this.L.finale === 'snowman') this.snowman();
+    if (this.L.finale === 'bridge') this.bridge();
     // la scène de fin a le temps d'être vue avant le panneau
     this.time.delayedCall(this.L.finale ? 2800 : 1300, () => {
       const next = LEVELS[this.levelIndex + 1];

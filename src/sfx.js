@@ -110,6 +110,7 @@ toss() { noise({ dur: 0.3, from: 600, to: 2400, vol: 0.12 }); },
   bonk() { tone({ f: 520, to: 120, dur: 0.25, type: 'triangle', vol: 0.3 }); [1319, 1568, 1319].forEach((f, i) => tone({ f, dur: 0.07, type: 'sine', vol: 0.1, at: 0.2 + i * 0.08 })); },
   steal() { [880, 660, 440].forEach((f, i) => tone({ f, dur: 0.08, type: 'square', vol: 0.12, at: i * 0.07 })); },
   pole() { tone({ f: 1400, to: 260, dur: 0.75, type: 'sine', vol: 0.14 }); tone({ f: 120, dur: 0.12, type: 'square', vol: 0.15, at: 0.78 }); },
+  rope() { tone({ f: 520, to: 780, dur: 0.22, type: 'triangle', vol: 0.16 }); tone({ f: 780, to: 440, dur: 0.3, type: 'triangle', vol: 0.14, at: 0.25 }); },
   thunder() { noise({ dur: 1.1, from: 300, to: 60, vol: 0.22 }); },
   bip() { tone({ f: 880, dur: 0.05, type: 'square', vol: 0.1 }); },
 };
@@ -127,6 +128,7 @@ const SONGS = {
   night: { tempo: 78, key: 57, chords: [[0, 3, 7], [-4, 0, 3], [-2, 2, 5], [-5, -2, 2]], lead: 'triangle', pat: [[0, -1, 1, -1, 2, -1, 1, -1], [3, -1, 2, -1, 1, 0, -1, -1]] },
   rain: { tempo: 100, key: 62, chords: [[0, 3, 7], [-2, 2, 5], [-4, 0, 3], [-5, -1, 2]], lead: 'triangle', pat: [[0, 2, -1, 1, 2, -1, 3, 2], [1, -1, 0, 2, -1, 1, 0, -1]] },
   snow: { tempo: 92, key: 64, chords: [[0, 4, 7], [-3, 0, 4], [-7, -3, 0], [-5, -1, 2]], lead: 'triangle', pat: [[0, 1, 2, -1, 2, 1, 0, -1], [2, -1, 1, 2, 0, -1, 1, -1]] },
+  autumn: { tempo: 104, key: 65, chords: [[0, 4, 7], [-3, 0, 4], [-5, -1, 2], [-7, -3, 0]], lead: 'square', pat: [[0, 2, 1, -1, 2, 3, 1, -1], [2, 1, 0, -1, 1, 2, 3, -1]] },
   evening: { tempo: 132, key: 57, chords: [[0, 3, 7], [-4, 0, 3], [3, 7, 10], [-2, 2, 5]], lead: 'square', pat: [[0, 1, 2, 1, 3, 2, 1, 2], [3, 2, 3, 1, 2, 0, 1, -1]] },
 };
 let music = null;

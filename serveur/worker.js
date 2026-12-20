@@ -4,7 +4,7 @@
 // POST /scores            → { pseudo, score, niveau, duree_s } ; contrôles anti-triche ci-dessous
 
 const ORIGINES = ['https://joaofmsilva1979.github.io', 'http://127.0.0.1:4173', 'http://localhost:4173'];
-const NIVEAUX = 8; // à monter quand un niveau s'ajoute au jeu
+const NIVEAUX = 9; // à monter quand un niveau s'ajoute au jeu
 // par niveau gagné : 10 cafés (1 000) + ennemis assommés (3 × 500) + trappes (+200 chacune) ; large marge
 const MAX_PAR_NIVEAU = 6000;
 const MAX_POINTS_PAR_SECONDE = 150;

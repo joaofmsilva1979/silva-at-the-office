@@ -34,6 +34,9 @@ export const FICHES = {
   8: { heure: 'matin de neige', histoire: 'Il a neigé toute la nuit, le bureau est tout blanc.', but: 'Ramasse les 9 tasses.',
     nouveau: [['pole', 'La <b>barre de pompier</b>, en haut à gauche : ▼ pour glisser jusqu’au hall. En bas, le choc sonne les ennuis proches. On ne remonte pas par là : <b>finis le haut d’abord !</b>']],
     famille: [['charlie_0', 'Charlie te donne l’astuce, Eugénie l’espresso.']] },
+  9: { heure: 'automne', histoire: 'Des travaux au 3e : un trou en plein milieu du plancher.', but: 'Ramasse les 10 tasses.',
+    nouveau: [['rope', 'La <b>corde</b> : près du trou, HOP (le bouton dit CORDE) et João se balance de l’autre côté. Attends que le chariot s’éloigne, ou lance-lui la ramette d’abord.']],
+    famille: [['charlie_0', 'Charlie te donne l’astuce, Eugénie l’espresso.']] },
 };
 
 const css = document.createElement('style');
