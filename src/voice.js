@@ -17,11 +17,12 @@ const WORDS = {
   porte: 'door',
   trappe: 'trap', trap: 'trap', trappes: 'trap',
   lance: 'throw', lances: 'throw', jette: 'throw', jettes: 'throw', lancer: 'throw',
+  lumiere: 'light', lumieres: 'light', allume: 'light', allumes: 'light', allumer: 'light',
   saute: 'jump', sautes: 'jump', sauter: 'jump', hop: 'jump', saut: 'jump',
 };
 
 // Variantes entendues par la dictée (« à gauche » collé, accents, homophones approximatifs)
-const PREFIX = [['gauch', 'left'], ['agauch', 'left'], ['goch', 'left'], ['adroit', 'right'], ['droit', 'right'], ['stop', 'stop'], ['arret', 'stop'], ['mont', 'up'], ['descen', 'down'], ['desend', 'down'], ['port', 'door'], ['trap', 'trap'], ['saut', 'jump'], ['lanc', 'throw'], ['jet', 'throw']];
+const PREFIX = [['gauch', 'left'], ['agauch', 'left'], ['goch', 'left'], ['adroit', 'right'], ['droit', 'right'], ['stop', 'stop'], ['arret', 'stop'], ['mont', 'up'], ['descen', 'down'], ['desend', 'down'], ['port', 'door'], ['trap', 'trap'], ['saut', 'jump'], ['lanc', 'throw'], ['jet', 'throw'], ['lumi', 'light'], ['allum', 'light']];
 
 export function parseWord(w) {
   const k = w.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z]/g, '');
@@ -70,7 +71,7 @@ function start() {
   };
   // Les navigateurs coupent l'écoute après un silence : on relance tant que le joueur n'a pas éteint.
   rec.onend = () => { if (on) setTimeout(() => { try { rec.start(); } catch { /* déjà relancé */ } }, 150); };
-  try { rec.start(); onStatus?.('j’écoute : gauche, droite, monte, descends, porte, trappe, saute, lance, stop'); }
+  try { rec.start(); onStatus?.('j’écoute : gauche, droite, monte, descends, porte, trappe, lumière, saute, lance, stop'); }
   catch { on = false; onStatus?.('vocal indisponible'); }
 }
 

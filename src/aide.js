@@ -34,6 +34,9 @@ export const FICHES = {
   8: { heure: 'matin de neige', histoire: 'Il a neigé toute la nuit, le bureau est tout blanc.', but: 'Ramasse les 9 tasses.',
     nouveau: [['pole', 'La <b>barre de pompier</b>, en haut à gauche : ▼ pour glisser jusqu’au hall. En bas, le choc sonne les ennuis proches. On ne remonte pas par là : <b>finis le haut d’abord !</b>']],
     famille: [['charlie_0', 'Charlie te donne l’astuce, Eugénie l’espresso.']] },
+  10: { heure: 'nuit de panne', histoire: 'Panne de courant dans tout le quartier ! Le 3e et le 4e sont dans le noir.', but: 'Ramasse les 11 tasses.',
+    nouveau: [['switch', 'Le <b>tableau électrique</b>, dans le hall : ▲ pour lever le levier et rallumer. Dans le noir, ta lampe éclaire autour de toi et on voit les yeux des ennuis.']],
+    famille: [['charlie_0', 'Charlie te montre le tableau, Eugénie l’espresso, Popcorn aboie sur Pivotin.']] },
   9: { heure: 'automne', histoire: 'Des travaux au 3e : un trou en plein milieu du plancher.', but: 'Ramasse les 10 tasses.',
     nouveau: [['rope', 'La <b>corde</b> : près du trou, HOP (le bouton dit CORDE) et João se balance de l’autre côté. Attends que le chariot s’éloigne, ou lance-lui la ramette d’abord.']],
     famille: [['charlie_0', 'Charlie te donne l’astuce, Eugénie l’espresso.']] },
@@ -97,7 +100,7 @@ function htmlCommentJouer(img, tactile) {
     <h3>Attention</h3>
     ${ligne(im('pourriel_face'), 'Un ennui pas sonné te touche : une vie perdue. La fiche de chaque niveau te dit sa manie.')}
     <h3>Micro (en option)</h3>
-    <p class="jj-micro">« gauche », « droite », « stop », « monte », « descends », « porte », « trappe », « saute », « lance ».</p>`;
+    <p class="jj-micro">« gauche », « droite », « stop », « monte », « descends », « porte », « trappe », « lumière », « saute », « lance ».</p>`;
 }
 
 function htmlFiche(L, img) {

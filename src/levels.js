@@ -380,4 +380,45 @@ export const LEVELS = [
       { type: 'accuse', floor: 3, x: 420, a: 320, b: 470 },
     ],
   },
+  {
+    num: 10,
+    name: 'Panne de courant',
+    time: 'blackout',
+    // Nouveauté : le tableau électrique. Le 3e et le 4e restent noirs (lampe autour de João, yeux des ennuis)
+    // tant que le levier n'est pas levé. Allumer d'abord (plus sûr) ou oser le noir (plus court).
+    difficulty: { chaseSpeed: 54, patrolSpeed: 52, keepCups: true, tips: false },
+    floors: [800, 650, 520, 390, 250],
+    start: { floor: 2, x: 60 },
+    stairs: [
+      { from: 0, bx: 200, tx: 90 },
+      { from: 1, bx: 340, tx: 450 },
+      { from: 2, bx: 330, tx: 440 },
+      { from: 3, bx: 200, tx: 90 },
+    ],
+    switches: [{ floor: 0, x: 475, lights: [3, 4] }],
+    doors: [],
+    traps: [{ floor: 0, x: 280 }],
+    dog: { floor: 4, x: 250 },
+    hiddenCup: [4, 400],
+    finale: 'lights',
+    family: [
+      { who: 'charlie', kind: 'floor', floor: 0, x: 110, delay: 300, stay: 4500, say: 'Papa, le tableau électrique est là ! Lève le levier rouge !' },
+      { who: 'eugenie', kind: 'window', floor: 2, x: 230, say: 'Un café à la bougie ?', gift: 'espresso' },
+    ],
+    cups: [
+      [0, 330], [0, 430],
+      [1, 250], [1, 470],
+      [2, 180], [2, 400],
+      [3, 60], [3, 250], [3, 480],
+      [4, 330],
+    ],
+    reams: [{ floor: 2, x: 260 }],
+    boxes: [],
+    enemies: [
+      { type: 'dingding', floor: 0, x: 340, a: 250, b: 400 },
+      { type: 'gobetout', floor: 1, x: 200, a: 150, b: 320 },
+      { type: 'pourriel', floor: 3, x: 120, waitFloor: 3 },
+      { type: 'pivotin', floor: 4, x: 470 },
+    ],
+  },
 ];

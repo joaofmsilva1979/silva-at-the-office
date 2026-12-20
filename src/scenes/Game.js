@@ -15,7 +15,9 @@ const STUN = 4;
 const POLE_T = 0.8; // glissade le long du poteau de pompier (s)
 const ROPE_T = 1; // balancement d'un bord du trou à l'autre (s)
 const ROPE_NEAR = 50; // distance à la barrière pour attraper la corde
-const POLE_HIT = 120; // à l'arrivée, le choc sonne les ennuis à cette distance
+const POLE_HIT = 120;
+const LAMP_R = 80; // rond de lumière autour de João dans le noir (px)
+const LAMP_MAX = 140; // à l'arrivée, le choc sonne les ennuis à cette distance
 const JOAO_SCALE = 0.52;
 const PAD_H = 186; // zone des boutons en bas
 const TOP_Y = 158; // bas du bandeau (+ ligne « j'écoute »)
@@ -39,6 +41,8 @@ export class Game extends Phaser.Scene {
     this.scoreAtStart = data.scoreAtStart ?? this.score;
     this.kept = data.kept ?? [];
     this.deaths = data.deaths ?? 0;
+    this.lit = data.lit ?? false; // tableau électrique levé (garde sa valeur après une chute)
+    this.darkDeaths = data.darkDeaths ?? 0;
     // une partie commence quand on part de zéro ; elle continue de niveau en niveau
     if (this.score === 0 && this.deaths === 0 && this.kept.length === 0) this.registry.set('runStart', Date.now());
   }
@@ -68,6 +72,10 @@ export class Game extends Phaser.Scene {
     if (L.time === 'rain' || L.time === 'snow' || L.time === 'autumn') this.startRain(L.time === 'rain' ? false : L.time);
     drawBuilding(this, L);
     this.holes = L.holes ?? [];
+    // la scène est réutilisée d'un niveau à l'autre : rien du noir précédent ne doit survivre
+    this.dark = null; this.darkRT = null; this.diedInDark = false;
+    this.sw = L.switches?.[0] ?? null;
+    if (this.sw) this.drawSwitch();
     this.holes.forEach((h) => this.drawHole(h));
     (L.poles ?? []).forEach((o) => this.drawPole(o));
     L.doors.forEach((d) => drawDoor(this, d, L.floors[d.floor]));
@@ -133,6 +141,7 @@ export class Game extends Phaser.Scene {
     this.walkClock = 0;
     this.invuln = 1500 + 500 * this.assist; // départ en douceur : quelques instants sans danger
     setMusicRate(1);
+    if (this.sw) this.setupDark();
     startMusic(L.time ?? 'dawn');
     this.events.once('shutdown', () => stopMusic());
     this.ended = false;
@@ -227,6 +236,8 @@ export class Game extends Phaser.Scene {
   // Zone de commande sous l'immeuble, à portée de pouce en tenant le téléphone d'une main.
   buildTouchPad() {
     this.input.addPointer(3);
+    // un toucher bref (posé puis levé entre deux images) doit compter : on le retient jusqu'à sa lecture
+    this.tapped = {};
     const pad = this.add.graphics();
     pad.fillStyle(0x0d1226, 0.55);
     const py = this.padTop;
@@ -240,7 +251,7 @@ export class Game extends Phaser.Scene {
     const mk = (x, y, label, key) => {
       const c = this.add.circle(x, y, 39, 0xffffff, 0.12).setStrokeStyle(4, 0xf2b84b, 0.55).setDepth(50).setInteractive();
       this.add.text(x, y, label, { fontFamily: FONT, fontSize: '36px', color: '#fff6e6' }).setOrigin(0.5).setDepth(51);
-      const on = () => { this.touch[key] = true; c.setFillStyle(0xf2b84b, 0.35); };
+      const on = () => { this.touch[key] = true; this.tapped[key] = true; c.setFillStyle(0xf2b84b, 0.35); };
       const off = () => { this.touch[key] = false; c.setFillStyle(0xffffff, 0.12); };
       c.on('pointerdown', on); c.on('pointerup', off); c.on('pointerout', off);
     };
@@ -250,7 +261,7 @@ export class Game extends Phaser.Scene {
     const hx = 354;
     const hc = this.add.circle(hx, cy, 40, 0xffffff, 0.12).setStrokeStyle(4, 0xf2b84b, 0.55).setDepth(50).setInteractive();
     this.hopLabel = this.add.text(hx, cy, 'HOP', { fontFamily: FONT, fontSize: '24px', fontStyle: 'bold', color: '#fff6e6' }).setOrigin(0.5).setDepth(51);
-    const on = () => { this.touch.hop = true; hc.setFillStyle(0xf2b84b, 0.35); };
+    const on = () => { this.touch.hop = true; this.tapped.hop = true; hc.setFillStyle(0xf2b84b, 0.35); };
     const off = () => { this.touch.hop = false; hc.setFillStyle(0xffffff, 0.12); };
     hc.on('pointerdown', on); hc.on('pointerup', off); hc.on('pointerout', off);
   }
@@ -276,15 +287,20 @@ export class Game extends Phaser.Scene {
     const k = this.keys, w = this.wasd, t = this.touch, v = this.voice;
     const pulse = v.pulse;
     v.pulse = null;
-    return {
+    const tp = this.tapped ?? {};
+    this.tapped = {};
+    const inp = {
       left: k.left.isDown || w.A.isDown || t.left || v.move < 0,
       right: k.right.isDown || w.D.isDown || t.right || v.move > 0,
-      up: k.up.isDown || w.W.isDown || t.up || pulse === 'up',
-      down: k.down.isDown || w.S.isDown || t.down || pulse === 'down',
+      up: k.up.isDown || w.W.isDown || t.up || tp.up || pulse === 'up',
+      down: k.down.isDown || w.S.isDown || t.down || tp.down || pulse === 'down',
       // bouton Hop, espace ou « saute » : João saute, ou lance sa ramette s'il en porte une
-      act: k.space.isDown || t.hop || pulse === 'jump',
+      act: k.space.isDown || Phaser.Input.Keyboard.JustDown(k.space) || t.hop || tp.hop || pulse === 'jump',
       throw: pulse === 'throw',
     };
+    // le verrou n'empêche que la répétition d'un bouton tenu : dès qu'il est lâché (même en l'air), le prochain appui compte
+    if (!inp.act && !inp.throw) this.actLock = false;
+    return inp;
   }
 
   // ---------- voix ----------
@@ -302,6 +318,7 @@ export class Game extends Phaser.Scene {
     const p = this.player, L = this.L;
     const opts = [];
     const doorTo = (d) => L.doors.find((o) => o.id === d.to);
+    if (this.sw && !this.lit && this.sw.floor === p.floor && (goal === 'up' || goal === 'light')) opts.push({ x: this.sw.x, key: 'up' });
     if (goal === 'up') {
       L.stairs.filter((s) => s.from === p.floor).forEach((s) => opts.push({ x: s.bx, key: 'up' }));
       L.doors.filter((d) => d.floor === p.floor && doorTo(d).floor > p.floor).forEach((d) => opts.push({ x: d.x, key: 'up' }));
@@ -353,6 +370,7 @@ export class Game extends Phaser.Scene {
     if (!this.ended) this.checkPickups();
     if (!this.ended) this.updateFamily();
     if (!this.ended && this.dog) this.updateDog();
+    if (this.dark) this.updateDark();
     this.updatePower(dtMs / 1000);
     this.updateTraps(dt);
     if (!this.ended && (this.diff.tips || this.exit || this.dog || this.traps.length || this.family.length || this.deaths || this.enemies.some((e) => e.def.brain === 'rush'))) this.checkTips();
@@ -386,7 +404,12 @@ export class Game extends Phaser.Scene {
         const k = Math.min(1, p.jump.t / JUMP_T);
         p.lift = Math.sin(k * Math.PI) * this.jumpH;
         p.spr.setTexture('joao_eureka').setFlipX(p.dir < 0);
-        if (k >= 1) { p.jump = null; p.lift = 0; this.land(p); }
+        // appui juste avant l'atterrissage : retenu, João repart dès qu'il touche le sol
+        if (inp.act && !this.actLock && p.jump.t > JUMP_T - 0.3) { this.actLock = true; p.jumpQueued = true; }
+        if (k >= 1) {
+          p.jump = null; p.lift = 0; this.land(p);
+          if (p.jumpQueued) { p.jumpQueued = false; (this.tapped ??= {}).hop = true; }
+        }
         p.spr.setPosition(p.x, p.y + 4 - p.lift);
         return;
       }
@@ -396,6 +419,10 @@ export class Game extends Phaser.Scene {
         ? L.stairs.find((s) => s.from === p.floor && Math.abs(p.x - s.bx) < 20)
         : inp.down ? L.stairs.find((s) => s.from + 1 === p.floor && Math.abs(p.x - s.tx) < 20) : null;
       const nearDoor = L.doors.some((d) => d.floor === p.floor && Math.abs(p.x - d.x) < 22);
+      if (inp.up && !s && !this.doorLock && this.sw && !this.lit && this.sw.floor === p.floor && Math.abs(p.x - this.sw.x) < 22) {
+        this.doorLock = true; this.voice.goal = null; this.voice.move = 0;
+        this.lightsOn(); return;
+      }
       const nearTrap = this.traps.some((t) => t.floor === p.floor && Math.abs(p.x - t.x) < 30);
       const pole = !s && inp.down && !this.doorLock ? (L.poles ?? []).find((o) => o.top === p.floor && Math.abs(p.x - o.x) < 20) : null;
       // ▲ au pied du poteau : on ne remonte pas par là
@@ -482,6 +509,118 @@ export class Game extends Phaser.Scene {
     g.lineStyle(2, COL.ink, 1); g.strokeRect(o.x - 4, F[o.top] - room + 20, 8, F[o.bottom] - F[o.top] + room - 20);
     // plaque rouge en haut, pour le repérer
     g.fillStyle(0xe0453a, 1); g.fillCircle(o.x, F[o.top] - room + 34, 9); g.lineStyle(3, COL.ink, 1); g.strokeCircle(o.x, F[o.top] - room + 34, 9);
+  }
+
+  // ---------- panne de courant + tableau électrique (niveau 10) ----------
+  // sw = { floor, x, lights: [étages noirs] } ; le noir garde un rond de lumière autour de João
+  drawSwitch() {
+    const sw = this.sw, y = this.L.floors[sw.floor];
+    const g = this.add.graphics().setDepth(3);
+    g.fillStyle(0x8d93a6, 1); g.lineStyle(3, COL.ink, 1);
+    g.fillRoundedRect(sw.x - 18, y - 92, 36, 46, 5); g.strokeRoundedRect(sw.x - 18, y - 92, 36, 46, 5);
+    g.fillStyle(0xf2c230, 1); g.fillTriangle(sw.x - 7, y - 54, sw.x + 7, y - 54, sw.x, y - 66);
+    g.lineStyle(2, COL.ink, 0.6); g.lineBetween(sw.x, y - 46, sw.x, y - 20);
+    this.lever = this.add.graphics().setDepth(4);
+    this.drawLever(this.lit);
+  }
+
+  drawLever(up) {
+    const sw = this.sw, y = this.L.floors[sw.floor], g = this.lever;
+    g.clear();
+    g.lineStyle(5, COL.ink, 1); g.lineBetween(sw.x, y - 76, sw.x + 10, up ? y - 92 : y - 60);
+    g.fillStyle(0xe0453a, 1); g.fillCircle(sw.x + 10, up ? y - 92 : y - 60, 6);
+  }
+
+  setupDark() {
+    if (this.lit) return;
+    const F = this.L.floors, top = Math.max(...this.sw.lights), low = Math.min(...this.sw.lights);
+    const room = (i) => (i < F.length - 1 ? F[i] - F[i + 1] : F[i - 1] - F[i]);
+    this.dark = { y0: F[top] - room(top) - 24, y1: F[low] + 6 };
+    this.lampR = Math.min(LAMP_MAX, LAMP_R + 20 * this.darkDeaths);
+    this.darkRT = this.add.renderTexture(0, 0, W, H).setOrigin(0, 0).setDepth(25);
+    this.lampBrush = this.make.image({ key: 'lamp', add: false }).setScale(this.lampR / 62);
+    // la vapeur des tasses brille dans le noir
+    this.cups.filter((c) => this.sw.lights.includes(c.floor)).forEach((c) => c.steam.setDepth(26));
+    this.updateDark();
+  }
+
+  updateDark() {
+    const p = this.player, d = this.dark, rt = this.darkRT;
+    const head = p.y - 120 * this.joaoScale;
+    rt.clear();
+    rt.fill(0x05070f, 0.93, 18, d.y0, W - 36, d.y1 - d.y0);
+    const inDark = this.sw.lights.includes(p.floor) || (p.state === 'stairs' && this.sw.lights.includes(p.st.toFloor));
+    if (inDark) {
+      rt.erase(this.lampBrush, p.x, head);
+      // la lampe n'éclaire pas à travers le plancher : on rebouche le noir au-dessus et au-dessous de l'étage de João
+      if (p.state !== 'stairs') {
+        const F = this.L.floors, f = p.floor, top = F[f] - (f < F.length - 1 ? F[f] - F[f + 1] : F[f - 1] - F[f]) + 18;
+        if (top > d.y0) rt.fill(0x05070f, 1, 18, d.y0, W - 36, top - d.y0);
+        if (F[f] < d.y1) rt.fill(0x05070f, 1, 18, F[f], W - 36, d.y1 - F[f]);
+      }
+    }
+    if (inDark) this.tip('dark', 'Il fait noir : ta lampe éclaire autour de toi. Le tableau électrique est dans le hall (▲).');
+    this.enemies.forEach((e) => {
+      const show = !e.out && this.sw.lights.includes(e.floor) && Math.hypot(e.x - p.x, e.y - 60 - head) > this.lampR * 0.9;
+      if (!e.eyes) { if (!show) return; e.eyes = this.add.graphics().setDepth(26); e.blink = Math.random() * 3; }
+      e.eyes.setVisible(show);
+      if (!show) return;
+      e.blink -= this.game.loop.delta / 1000;
+      if (e.blink < -0.12) e.blink = 2 + Math.random() * 2.5;
+      const g = e.eyes, ex = e.spr.x, ey = e.spr.y - e.spr.displayHeight * 0.62, sh = e.blink < 0 ? 1.5 : 7;
+      g.clear();
+      g.fillStyle(0xfff6d8, 1); g.fillEllipse(ex - 9, ey, 11, sh); g.fillEllipse(ex + 9, ey, 11, sh);
+      if (sh > 2) { g.fillStyle(0x10131f, 1); g.fillCircle(ex - 9 + e.dir * 2, ey + 1, 2.4); g.fillCircle(ex + 9 + e.dir * 2, ey + 1, 2.4); }
+    });
+  }
+
+  lightsOn() {
+    if (this.lit) return;
+    this.lit = true;
+    this.drawLever(true);
+    sfx.power();
+    this.cameras.main.flash(250, 255, 240, 200);
+    const y = this.L.floors[this.sw.floor];
+    for (let i = 0; i < 8; i++) {
+      const s = this.add.circle(this.sw.x + 10, y - 92, 3, 0xffe27a).setDepth(30);
+      this.tweens.add({ targets: s, x: s.x + Phaser.Math.Between(-40, 40), y: s.y + Phaser.Math.Between(-40, 10), alpha: 0, duration: 500, onComplete: () => s.destroy() });
+    }
+    if (this.dark) {
+      this.dark = null;
+      this.tweens.add({ targets: this.darkRT, alpha: 0, duration: 600, onComplete: () => this.darkRT.destroy() });
+      this.enemies.forEach((e) => e.eyes?.destroy());
+    }
+    this.score += 200; this.refreshHud?.();
+    const t = this.add.text(this.sw.x - 40, y - 120 * this.sk, 'Lumière !', {
+      fontFamily: FONT, fontSize: '18px', fontStyle: 'bold', color: '#3a1f2b', backgroundColor: '#fff6e6', padding: { x: 8, y: 4 },
+    }).setOrigin(0.5, 1).setDepth(42);
+    this.tweens.add({ targets: t, alpha: 0, delay: 1400, duration: 400, onComplete: () => t.destroy() });
+  }
+
+  // fin du niveau 10 : les fenêtres du quartier se rallument, guirlande sur la façade
+  cityLights() {
+    const F = this.L.floors, n = F.length, roof = F[n - 1] - (F[n - 2] - F[n - 1]) + 4;
+    const rnd = new Phaser.Math.RandomDataGenerator(['lumiere']);
+    for (let i = 0; i < 70; i++) {
+      const side = rnd.frac() < 0.5, x = side ? rnd.between(2, 14) + (rnd.frac() < 0.5 ? 0 : W - 18) : rnd.between(10, W - 20);
+      const y = side ? rnd.between(roof, H - 40) : rnd.between(30, Math.max(40, roof - 30));
+      const w = this.add.rectangle(x, y, 6, 8, COL.gold).setOrigin(0).setDepth(1).setAlpha(0);
+      this.tweens.add({ targets: w, alpha: rnd.realInRange(0.5, 0.95), delay: 200 + i * 35, duration: 200 });
+    }
+    const cols = [0xe0453a, 0xf2b84b, 0x5fbf6a, 0x4f8fd8];
+    const g = this.add.graphics().setDepth(41);
+    g.lineStyle(2, COL.ink, 0.8);
+    const pts = [];
+    for (let x = 30; x <= W - 30; x += 22) pts.push([x, roof - 6 + Math.sin((x / (W - 60)) * Math.PI * 4) * 6]);
+    for (let i = 1; i < pts.length; i++) g.lineBetween(pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1]);
+    const bulbs = pts.map(([x, y], i) => this.add.circle(x, y + 4, 4, cols[i % 4]).setDepth(41).setAlpha(0));
+    this.tweens.add({ targets: bulbs, alpha: 1, delay: this.tweens.stagger(40, { start: 600 }), duration: 150 });
+    this.time.addEvent({ delay: 400, repeat: 12, callback: () => bulbs.forEach((b, i) => b.setFillStyle(cols[(i + this.time.now / 400) % 4 | 0])) });
+    const f = this.L.floors[2];
+    [['eugenie_0', 0.95, 330], ['charlie_0', 0.8, 380], ['popcorn_face', 0.9 * 240 / 150 * 0.62, 425]].forEach(([k, s, x], i) => {
+      const img = this.add.image(x, f + 2, k).setOrigin(0.5, 1).setScale(this.joaoScale * s).setDepth(7).setAlpha(0);
+      this.tweens.add({ targets: img, alpha: 1, delay: 400 + i * 150, duration: 250 });
+    });
   }
 
   // ---------- trou de chantier + corde (niveau 9) ----------
@@ -1450,6 +1589,7 @@ export class Game extends Phaser.Scene {
   }
 
   hurt() {
+    this.diedInDark = !!this.dark && !this.lit && this.sw.lights.includes(this.player.floor);
     this.ended = true;
     stopMusic();
     this.assist = bumpAssist(1);
@@ -1464,7 +1604,7 @@ export class Game extends Phaser.Scene {
         this.cameras.main.fadeOut(300, 23, 32, 64);
         const kept = this.diff.keepCups ? this.cups.map((c, i) => (c.taken ? i : -1)).filter((i) => i >= 0) : [];
         const score = this.diff.keepCups ? this.scoreAtStart + kept.length * 100 : this.scoreAtStart;
-        this.time.delayedCall(320, () => this.scene.restart({ level: this.levelIndex, lives, score, kept, scoreAtStart: this.scoreAtStart, deaths: this.deaths + 1 }));
+        this.time.delayedCall(320, () => this.scene.restart({ level: this.levelIndex, lives, score, kept, scoreAtStart: this.scoreAtStart, deaths: this.deaths + 1, lit: this.lit, darkDeaths: this.darkDeaths + (this.diedInDark ? 1 : 0) }));
       } else {
         this.lives = 0;
         this.refreshHud();
@@ -1488,6 +1628,7 @@ export class Game extends Phaser.Scene {
     if (this.L.finale === 'rainbow') this.rainbow();
     if (this.L.finale === 'snowman') this.snowman();
     if (this.L.finale === 'bridge') this.bridge();
+    if (this.L.finale === 'lights') this.cityLights();
     // la scène de fin a le temps d'être vue avant le panneau
     this.time.delayedCall(this.L.finale ? 2800 : 1300, () => {
       const next = LEVELS[this.levelIndex + 1];

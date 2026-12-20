@@ -106,6 +106,21 @@ export function makeTextures(scene) {
   g.fillStyle(0xf2c230); g.fillRect(4, 44, 8, 20); g.fillRect(48, 44, 8, 20);
   g.fillStyle(COL.ink); g.fillRect(4, 50, 8, 5); g.fillRect(48, 50, 8, 5);
   g.generateTexture('rope', 60, 70);
+  g.clear();
+
+  // halo de la lampe (pinceau qui efface le noir) : bord doux, cœur plein
+  for (let r = 100; r > 60; r -= 4) { g.fillStyle(0xffffff, 0.12); g.fillCircle(100, 100, r); }
+  g.fillStyle(0xffffff, 1); g.fillCircle(100, 100, 60);
+  g.generateTexture('lamp', 200, 200);
+  g.clear();
+
+  // tableau électrique (pour la fiche)
+  g.fillStyle(0x8d93a6); g.fillRoundedRect(12, 8, 36, 50, 5);
+  g.lineStyle(3, COL.ink); g.strokeRoundedRect(12, 8, 36, 50, 5);
+  g.lineStyle(5, COL.ink); g.lineBetween(30, 24, 40, 10);
+  g.fillStyle(0xe0453a); g.fillCircle(40, 10, 6);
+  g.fillStyle(0xf2c230); g.fillTriangle(23, 50, 37, 50, 30, 38);
+  g.generateTexture('switch', 60, 70);
   g.destroy();
 }
 
@@ -116,6 +131,7 @@ const SKY = {
   afternoon: { top: 0x7d8fc2, bottom: 0xf7b968, city: 0x6a5d78, lit: 0.08 },
   noon: { top: 0x2f8fe0, bottom: 0xc6ecff, city: 0x7d9cba, lit: 0.0 },
   evening: { top: 0x332463, bottom: 0xf0875a, city: 0x231a3f, lit: 0.45 },
+  blackout: { top: 0x0b1029, bottom: 0x1c2550, city: 0x0a0e20, lit: 0 },
   autumn: { top: 0x6b5a8e, bottom: 0xf2a65a, city: 0x5c4560, lit: 0.12 },
   snow: { top: 0x9fb8d4, bottom: 0xeaf1f9, city: 0x7d8ca6, lit: 0.06 },
   rain: { top: 0x46536e, bottom: 0x8e9cb3, city: 0x3a4459, lit: 0.22 },
@@ -134,6 +150,13 @@ export function drawBackground(scene, moon = true, time = 'night') {
     // plein soleil, haut dans le ciel
     g.fillStyle(0xfff6c0, 0.35); g.fillCircle(W - 120, H * 0.24, 80);
     g.fillStyle(0xfff3c4, 1); g.fillCircle(W - 120, H * 0.24, 52);
+  } else if (time === 'blackout') {
+    // panne : plus une fenêtre allumée, seulement la pleine lune et les étoiles
+    const st = new Phaser.Math.RandomDataGenerator(['etoiles']);
+    for (let i = 0; i < 60; i++) { g.fillStyle(0xffffff, st.realInRange(0.3, 0.9)); g.fillCircle(st.between(0, W), st.between(0, H * 0.6), st.realInRange(0.6, 1.6)); }
+    g.fillStyle(0xfff1c9, 0.18); g.fillCircle(W - 110, H * 0.12, 70);
+    g.fillStyle(0xfff1c9, 1); g.fillCircle(W - 110, H * 0.12, 44);
+    g.fillStyle(0xe8dcb4, 1); g.fillCircle(W - 124, H * 0.12 - 10, 7); g.fillCircle(W - 98, H * 0.12 + 12, 5);
   } else if (time === 'autumn') {
     g.fillStyle(0xffc46b, 0.7); g.fillCircle(90, H * 0.55, 56);
   } else if (time === 'snow') {
@@ -171,7 +194,7 @@ export function drawBuilding(scene, L) {
   // murs intérieurs par étage, avec grandes baies vitrées
   for (let i = 0; i < n; i++) {
     const gap = room(i), top = F[i] - gap + 18;
-    g.fillStyle(COL.wall, L.time === 'night' ? 0.07 : 0.16);
+    g.fillStyle(COL.wall, L.time === 'night' || L.time === 'blackout' ? 0.07 : 0.16);
     g.fillRect(x0, top, x1 - x0, gap - 18);
     // la nuit, bureaux éteints : seule une lampe de bureau par étage reste allumée
     if (L.time === 'night') {
