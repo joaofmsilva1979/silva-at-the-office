@@ -89,6 +89,14 @@ export function makeTextures(scene) {
   for (let i = 0; i < 56; i += 12) g.fillTriangle(2 + i, 19, 8 + i, 10, 12 + i, 19);
   g.lineStyle(2, COL.ink); g.strokeRect(2, 10, 56, 9);
   g.generateTexture('trap', 60, 28);
+  g.clear();
+
+  // poteau de pompier (pour la fiche)
+  g.fillStyle(0xd9a336); g.fillRect(26, 6, 8, 60);
+  g.lineStyle(2, COL.ink); g.strokeRect(26, 6, 8, 60);
+  g.fillStyle(0x0b0f1f); g.fillEllipse(30, 40, 34, 9);
+  g.fillStyle(0xe0453a); g.fillCircle(30, 12, 7); g.strokeCircle(30, 12, 7);
+  g.generateTexture('pole', 60, 70);
   g.destroy();
 }
 
@@ -99,6 +107,7 @@ const SKY = {
   afternoon: { top: 0x7d8fc2, bottom: 0xf7b968, city: 0x6a5d78, lit: 0.08 },
   noon: { top: 0x2f8fe0, bottom: 0xc6ecff, city: 0x7d9cba, lit: 0.0 },
   evening: { top: 0x332463, bottom: 0xf0875a, city: 0x231a3f, lit: 0.45 },
+  snow: { top: 0x9fb8d4, bottom: 0xeaf1f9, city: 0x7d8ca6, lit: 0.06 },
   rain: { top: 0x46536e, bottom: 0x8e9cb3, city: 0x3a4459, lit: 0.22 },
   night: { top: COL.night1, bottom: COL.night2, city: 0x10162e, lit: 0.35 },
 };
@@ -115,6 +124,8 @@ export function drawBackground(scene, moon = true, time = 'night') {
     // plein soleil, haut dans le ciel
     g.fillStyle(0xfff6c0, 0.35); g.fillCircle(W - 120, H * 0.24, 80);
     g.fillStyle(0xfff3c4, 1); g.fillCircle(W - 120, H * 0.24, 52);
+  } else if (time === 'snow') {
+    g.fillStyle(0xffffff, 0.55); g.fillCircle(W - 110, H * 0.18, 40);
   } else if (time === 'morning' || time === 'afternoon') {
     g.fillStyle(0xfff3c4, 0.8); g.fillCircle(time === 'morning' ? 110 : W - 110, H * 0.2, 46);
   }
@@ -124,6 +135,7 @@ export function drawBackground(scene, moon = true, time = 'night') {
     const w = rnd.between(40, 90), h = rnd.between(260, 700), x = rnd.between(-20, W - 40);
     g.fillStyle(sky.city, 1);
     g.fillRect(x, H - h, w, h);
+    if (time === 'snow') { g.fillStyle(0xffffff, 0.95); g.fillRoundedRect(x - 3, H - h - 6, w + 6, 12, 5); }
     for (let y = H - h + 10; y < H - 10; y += 18) for (let xx = x + 8; xx < x + w - 8; xx += 14)
       if (rnd.frac() < sky.lit) { g.fillStyle(COL.gold, rnd.realInRange(0.35, 0.9)); g.fillRect(xx, y, 6, 8); }
   }

@@ -12,6 +12,8 @@ const STAIR_TIME = 1000;
 const JUMP_T = 0.62;
 const JUMP_H = 95;
 const STUN = 4;
+const POLE_T = 0.8; // glissade le long du poteau de pompier (s)
+const POLE_HIT = 120; // à l'arrivée, le choc sonne les ennuis à cette distance
 const JOAO_SCALE = 0.52;
 const PAD_H = 186; // zone des boutons en bas
 const TOP_Y = 158; // bas du bandeau (+ ligne « j'écoute »)
@@ -61,8 +63,9 @@ export class Game extends Phaser.Scene {
     makeTextures(this);
     drawBackground(this, false, L.time);
     this.rain = null;
-    if (L.time === 'rain') this.startRain();
+    if (L.time === 'rain' || L.time === 'snow') this.startRain(L.time === 'snow');
     drawBuilding(this, L);
+    (L.poles ?? []).forEach((o) => this.drawPole(o));
     L.doors.forEach((d) => drawDoor(this, d, L.floors[d.floor]));
     this.exit = L.exit ? this.buildExit(L.exit) : null;
     this.exitDone = false;
@@ -301,6 +304,7 @@ export class Game extends Phaser.Scene {
       if (this.exit?.open && this.exit.floor === p.floor) opts.push({ x: this.exit.x, key: 'up' });
     } else if (goal === 'down') {
       L.stairs.filter((s) => s.from + 1 === p.floor).forEach((s) => opts.push({ x: s.tx, key: 'down' }));
+      (L.poles ?? []).filter((o) => o.top === p.floor).forEach((o) => opts.push({ x: o.x, key: 'down' }));
       L.doors.filter((d) => d.floor === p.floor && doorTo(d).floor < p.floor).forEach((d) => opts.push({ x: d.x, key: 'down' }));
     } else if (goal === 'trap') {
       this.traps.filter((t) => t.floor === p.floor).forEach((t) => opts.push({ x: t.x, key: 'down' }));
@@ -353,6 +357,7 @@ export class Game extends Phaser.Scene {
     if (this.player.state === 'walk') this.steerVoice();
     const p = this.player, L = this.L, inp = this.input4();
     this.playerVx = 0;
+    if (p.state === 'pole') return this.advancePole(p, dt);
     if (p.state === 'stairs') {
       this.advanceStairs(p, dt, STAIR_TIME);
       this.animateWalk(dt, true);
@@ -385,9 +390,15 @@ export class Game extends Phaser.Scene {
         : inp.down ? L.stairs.find((s) => s.from + 1 === p.floor && Math.abs(p.x - s.tx) < 20) : null;
       const nearDoor = L.doors.some((d) => d.floor === p.floor && Math.abs(p.x - d.x) < 22);
       const nearTrap = this.traps.some((t) => t.floor === p.floor && Math.abs(p.x - t.x) < 30);
+      const pole = !s && inp.down && !this.doorLock ? (L.poles ?? []).find((o) => o.top === p.floor && Math.abs(p.x - o.x) < 20) : null;
+      // ▲ au pied du poteau : on ne remonte pas par là
+      if (inp.up && (L.poles ?? []).some((o) => o.bottom === p.floor && Math.abs(p.x - o.x) < 40)) {
+        const up = this.voiceTarget('up');
+        if (!up || Math.abs(up.x - p.x) >= 100) this.tip('pole_up', 'On ne remonte pas un poteau ! Prends l’escalier.');
+      }
       // ▲ ou ▼ à moins de 100 px d'un escalier, d'une porte ou de l'ascenseur : João y va tout seul
       // et le prend, exactement comme avec la voix (« monte », « descends »)
-      if (!s && !nearDoor && !this.doorLock && !this.voice.goal && (inp.up || (inp.down && !nearTrap))) {
+      if (!s && !pole && !nearDoor && !this.doorLock && !this.voice.goal && (inp.up || (inp.down && !nearTrap))) {
         const goal = inp.up ? 'up' : 'down';
         const t = this.voiceTarget(goal);
         if (t && Math.abs(t.x - p.x) < 100) { this.voice.goal = goal; this.doorLock = true; return; }
@@ -403,6 +414,11 @@ export class Game extends Phaser.Scene {
       }
       if (!inp.act && !inp.throw) this.actLock = false;
       const trap = !s && inp.down && !this.doorLock && this.traps.find((t) => t.floor === p.floor && Math.abs(p.x - t.x) < 30);
+      if (pole) {
+        this.doorLock = true;
+        this.voice.goal = null; this.voice.move = 0;
+        return this.enterPole(p, pole);
+      }
       if (s) {
         // la touche gardée après l'escalier ne doit ni faire sauter ni lancer la ramette
         this.doorLock = true;
@@ -444,6 +460,43 @@ export class Game extends Phaser.Scene {
     ent.state = 'stairs';
     ent.st = { a, b, t: 0, toFloor: up ? s.from + 1 : s.from };
     ent.dir = Math.sign(b.x - a.x);
+  }
+
+  // ---------- poteau de pompier (aller simple, du haut vers le bas) ----------
+  drawPole(o) {
+    const F = this.L.floors;
+    const room = F[o.top] - (F[o.top + 1] ?? F[o.top] - (F[o.top - 1] - F[o.top]));
+    const g = this.add.graphics();
+    for (let f = o.bottom + 1; f <= o.top; f++) { g.fillStyle(0x0b0f1f, 1); g.fillEllipse(o.x, F[f] + 5, 30, 9); }
+    g.fillStyle(0xd9a336, 1); g.fillRect(o.x - 4, F[o.top] - room + 20, 8, F[o.bottom] - F[o.top] + room - 20);
+    g.fillStyle(0xfff0b8, 0.8); g.fillRect(o.x - 2, F[o.top] - room + 20, 2, F[o.bottom] - F[o.top] + room - 20);
+    g.lineStyle(2, COL.ink, 1); g.strokeRect(o.x - 4, F[o.top] - room + 20, 8, F[o.bottom] - F[o.top] + room - 20);
+    // plaque rouge en haut, pour le repérer
+    g.fillStyle(0xe0453a, 1); g.fillCircle(o.x, F[o.top] - room + 34, 9); g.lineStyle(3, COL.ink, 1); g.strokeCircle(o.x, F[o.top] - room + 34, 9);
+  }
+
+  enterPole(p, o) {
+    p.state = 'pole';
+    p.jump = null; p.lift = 0;
+    p.pole = { o, t: 0, y0: p.y, y1: this.L.floors[o.bottom] };
+    p.x = o.x;
+    sfx.pole();
+  }
+
+  advancePole(p, dt) {
+    const pl = p.pole;
+    pl.t = Math.min(1, pl.t + dt / POLE_T);
+    p.y = Phaser.Math.Linear(pl.y0, pl.y1, pl.t * pl.t);
+    p.spr.setTexture('joao_eureka').setFlipX(p.dir < 0).setPosition(p.x, p.y + 4);
+    if (pl.t < 1) return;
+    p.floor = pl.o.bottom; p.y = pl.y1; p.state = 'walk'; p.pole = null;
+    p.spr.setPosition(p.x, p.y + 4);
+    this.invuln = Math.max(this.invuln, 600);
+    this.cameras.main.shake(120, 0.006);
+    for (const e of this.enemies) {
+      if (e.out || e.trapped || e.stun > 0 || e.floor !== p.floor || e.state !== 'walk' || e.waitFloor != null) continue;
+      if (Math.abs(e.x - p.x) <= POLE_HIT) this.stunEnemy(e);
+    }
   }
 
   advanceStairs(ent, dt, dur) {
@@ -560,9 +613,10 @@ export class Game extends Phaser.Scene {
   }
 
   // ---------- averse ----------
-  startRain() {
+  startRain(snow = false) {
     const H2 = H;
-    this.rain = { g: this.add.graphics(), drops: Array.from({ length: 70 }, () => ({ x: Math.random() * W, y: Math.random() * H2, v: 520 + Math.random() * 260 })) };
+    this.rain = { snow, g: this.add.graphics(), drops: Array.from({ length: snow ? 60 : 70 }, () => ({ x: Math.random() * W, y: Math.random() * H2, v: 520 + Math.random() * 260, ph: Math.random() * 6 })) };
+    if (snow) return;
     this.time.addEvent({ delay: 9000, loop: true, callback: () => { if (this.rain && !this.ended) this.lightning(); } });
   }
 
@@ -570,6 +624,15 @@ export class Game extends Phaser.Scene {
     const r = this.rain;
     if (!r) return;
     r.g.clear();
+    if (r.snow) {
+      r.g.fillStyle(0xffffff, 0.85);
+      for (const d of r.drops) {
+        d.y += d.v * dt * 0.12; d.ph += dt * 1.6;
+        if (d.y > H) { d.y = -10; d.x = Math.random() * W; }
+        r.g.fillCircle(d.x + Math.sin(d.ph) * 10, d.y, 2 + (d.v % 3) * 0.6);
+      }
+      return;
+    }
     r.g.lineStyle(2, 0xdbe8ff, 0.45);
     for (const d of r.drops) {
       d.y += d.v * dt; d.x -= d.v * dt * 0.18;
@@ -582,6 +645,34 @@ export class Game extends Phaser.Scene {
     const f = this.add.rectangle(W / 2, H / 2, W, H, 0xffffff, 0.35).setDepth(2);
     this.tweens.add({ targets: f, alpha: 0, duration: 260, onComplete: () => f.destroy() });
     this.time.delayedCall(500, () => sfx.thunder());
+  }
+
+  // fin du niveau 8 : la famille finit un bonhomme de neige, João lui pose sa tasse sur la tête
+  snowman() {
+    const p = this.player, y = this.L.floors[p.floor] + 4;
+    this.enemies.filter((e) => !e.out && e.floor === p.floor).forEach((e) => { e.out = true; this.tweens.add({ targets: e.spr, alpha: 0, duration: 400 }); });
+    const side = p.x > W / 2 ? -1 : 1;
+    const xs = [70, 150, 220, 290].map((d) => Phaser.Math.Clamp(p.x + side * d, MIN_X + 10, MAX_X - 10));
+    const F = this.L.floors, room = F[p.floor] - (F[p.floor + 1] ?? F[p.floor] - (F[0] - F[1]));
+    const hgt = Math.min(240 * this.joaoScale * 0.9, room - 50), r1 = hgt * 0.24, r2 = hgt * 0.18, r3 = hgt * 0.13;
+    const sx = xs[0], g = this.add.graphics().setDepth(7).setAlpha(0);
+    g.fillStyle(0xffffff, 1); g.lineStyle(3, COL.ink, 1);
+    [[y - r1, r1], [y - 2 * r1 - r2 + 6, r2], [y - 2 * r1 - 2 * r2 - r3 + 12, r3]].forEach(([cy, r]) => { g.fillCircle(sx, cy, r); g.strokeCircle(sx, cy, r); });
+    const hy = y - 2 * r1 - 2 * r2 - r3 + 12;
+    g.fillStyle(COL.ink, 1); g.fillCircle(sx - r3 * 0.35, hy - 3, 2.5); g.fillCircle(sx + r3 * 0.35, hy - 3, 2.5);
+    g.fillStyle(0xf08a2b, 1); g.fillTriangle(sx, hy + 1, sx, hy + 6, sx + side * r3 * 0.9, hy + 3);
+    this.tweens.add({ targets: g, alpha: 1, duration: 400 });
+    const cup = this.add.image(p.x, p.spr.y - 240 * this.joaoScale, 'cup').setDepth(8).setScale(0.8);
+    this.tweens.add({ targets: cup, x: sx, y: hy - r3 + 4, delay: 500, duration: 600, ease: 'Quad.inOut' });
+    [['eugenie_0', 0.95], ['charlie_0', 0.8], ['popcorn_face', 0.9 * 240 / 150 * 0.62]].forEach(([k, s], i) => {
+      const img = this.add.image(xs[i + 1], y, k).setOrigin(0.5, 1).setScale(0).setDepth(7);
+      this.tweens.add({ targets: img, scale: this.joaoScale * s, delay: 150 + i * 180, duration: 350, ease: 'Back.out' });
+      if (k === 'popcorn_face') this.tweens.add({ targets: img, y: y - 18, delay: 800, duration: 220, yoyo: true, repeat: -1, ease: 'Quad.out' });
+    });
+    const b = this.add.text(xs[1], y - 240 * this.joaoScale * 0.95 - 8, 'Il lui manquait un café !', {
+      fontFamily: FONT, fontSize: '18px', fontStyle: 'bold', color: '#3a1f2b', backgroundColor: '#fff6e6', padding: { x: 10, y: 5 },
+    }).setOrigin(0.5, 1).setDepth(40).setAlpha(0);
+    this.tweens.add({ targets: b, alpha: 1, delay: 1100, duration: 200 });
   }
 
   rainbow() {
@@ -1223,7 +1314,7 @@ export class Game extends Phaser.Scene {
 
   checkHits() {
     const p = this.player;
-    if (p.state === 'door' || p.jump) return;
+    if (p.state === 'door' || p.state === 'pole' || p.jump) return;
     for (const e of this.enemies) {
       if (e.out || e.trapped || e.stun > 0 || e.waitFloor != null) continue;
       if (Math.abs(e.x - p.x) < 28 && Math.abs(e.y - p.y) < 40) {
@@ -1270,6 +1361,7 @@ export class Game extends Phaser.Scene {
     }
     if (this.L.finale === 'picnic') this.picnic();
     if (this.L.finale === 'rainbow') this.rainbow();
+    if (this.L.finale === 'snowman') this.snowman();
     // la scène de fin a le temps d'être vue avant le panneau
     this.time.delayedCall(this.L.finale ? 2800 : 1300, () => {
       const next = LEVELS[this.levelIndex + 1];

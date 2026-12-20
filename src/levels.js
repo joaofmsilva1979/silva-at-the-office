@@ -305,4 +305,41 @@ export const LEVELS = [
       { type: 'pourriel', thief: true, floor: 0, x: 470, waitFloor: 0 },
     ],
   },
+  {
+    num: 8,
+    name: 'La descente',
+    time: 'snow',
+    // Nouveauté : la barre de pompier, du haut jusqu'au hall, aller simple.
+    // On monte en zigzag ; le poteau ramène en bas et sonne Gobetout : à garder pour la fin.
+    difficulty: { chaseSpeed: 54, patrolSpeed: 52, keepCups: true, tips: false },
+    floors: [760, 570, 380, 190],
+    start: { floor: 0, x: 470 },
+    stairs: [
+      { from: 0, bx: 380, tx: 480 },
+      { from: 1, bx: 260, tx: 160 },
+      { from: 2, bx: 330, tx: 440 },
+    ],
+    poles: [{ top: 3, bottom: 0, x: 70 }],
+    doors: [],
+    traps: [{ floor: 2, x: 390 }],
+    finale: 'snowman',
+    family: [
+      { who: 'charlie', kind: 'floor', floor: 1, x: 300, delay: 600, stay: 4200, say: 'Papa, le poteau des pompiers est en haut ! Garde-le pour la fin.' },
+      { who: 'eugenie', kind: 'window', floor: 2, x: 230, say: 'Un café pour le froid ?', gift: 'espresso' },
+    ],
+    cups: [
+      [0, 130], [0, 200], [0, 270],
+      [1, 60], [1, 360],
+      [2, 90], [2, 470],
+      [3, 220], [3, 340],
+    ],
+    reams: [{ floor: 1, x: 430 }],
+    boxes: [],
+    enemies: [
+      { type: 'gobetout', floor: 0, x: 200, a: 60, b: 300 },
+      { type: 'pourriel', floor: 1, x: 120, waitFloor: 1 },
+      { type: 'dingding', floor: 2, x: 420, a: 360, b: 482 },
+      { type: 'accuse', floor: 3, x: 300, a: 140, b: 468 },
+    ],
+  },
 ];

@@ -31,6 +31,9 @@ export const FICHES = {
   7: { heure: 'pluie', histoire: 'Orage sur la ville, la famille a pris le parapluie.', but: 'Ramasse les 11 tasses, de haut en bas.',
     nouveau: [['pourriel_face', 'Pourriel devient <b>chapardeur</b> : il vole les tasses. Sonne-le (HOP ou ramette) pour qu’il la lâche.']],
     famille: [['charlie_0', 'Charlie et son parapluie, Eugénie et l’espresso.']] },
+  8: { heure: 'matin de neige', histoire: 'Il a neigé toute la nuit, le bureau est tout blanc.', but: 'Ramasse les 9 tasses.',
+    nouveau: [['pole', 'La <b>barre de pompier</b>, en haut à gauche : ▼ pour glisser jusqu’au hall. En bas, le choc sonne les ennuis proches. On ne remonte pas par là : <b>finis le haut d’abord !</b>']],
+    famille: [['charlie_0', 'Charlie te donne l’astuce, Eugénie l’espresso.']] },
 };
 
 const css = document.createElement('style');
