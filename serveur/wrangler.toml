@@ -9,3 +9,7 @@ compatibility_date = "2026-12-01"
 binding = "DB"
 database_name = "bureau-classement"
 database_id = "1f4c0a72-3a28-41f8-9aa2-1cd24a32639d"
+
+# effacement des empreintes d'IP
+[triggers]
+crons = ["*/15 * * * *"]

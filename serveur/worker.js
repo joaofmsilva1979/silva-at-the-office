@@ -99,4 +99,9 @@ export default {
     }
     return reponse({ erreur: 'méthode refusée' }, 405, origine);
   },
+
+  // l'empreinte ne sert que quelques secondes : on ne la garde pas (promis dans confidentialite.html)
+  async scheduled(_evt, env) {
+    await env.DB.prepare("UPDATE scores SET empreinte = '' WHERE empreinte <> '' AND cree_le < datetime('now', '-1 hour')").run();
+  },
 };
