@@ -46,6 +46,10 @@ export class Levels extends Phaser.Scene {
     const maskG = this.make.graphics({ add: false });
     maskG.fillStyle(0xffffff).fillRect(0, listTop, W, viewH);
     list.setMask(maskG.createGeometryMask());
+    // badge NOUVEAU : niveaux ajoutés depuis la dernière visite et pas encore joués
+    const vu = localStorage.getItem('jj-nb-niveaux');
+    const dejaVus = vu != null ? +vu : localStorage.getItem('jj-progress') ? 11 : LEVELS.length;
+    localStorage.setItem('jj-nb-niveaux', String(LEVELS.length));
     LEVELS.forEach((L, i) => {
       const y = 8 + ch / 2 + i * gap;
       const open = i <= prog.unlocked;
@@ -62,6 +66,11 @@ export class Levels extends Phaser.Scene {
       const right = !open ? 'à débloquer' : best ? `record ${best} pts` : 'à jouer !';
       const t3 = this.add.text(W - 70, y - 22, right, { fontFamily: FONT, fontSize: '18px', fontStyle: 'bold', color: open ? (best ? '#3a1f2b' : '#b8774a') : ink }).setOrigin(1, 0.5);
       list.add([card, t1, t2, t3]);
+      if (i >= dejaVus && !prog.best[i]) {
+        const b = this.add.text(W - 70, y + 18, 'NOUVEAU', { fontFamily: FONT, fontSize: '15px', fontStyle: 'bold', color: '#3a1f2b', backgroundColor: '#f2b84b', padding: { x: 8, y: 3 } }).setOrigin(1, 0.5);
+        list.add(b);
+        this.tweens.add({ targets: b, scale: 1.08, duration: 500, yoyo: true, repeat: -1 });
+      }
       if (isNext) this.tweens.add({ targets: card, alpha: 0.85, duration: 700, yoyo: true, repeat: -1 });
     });
 

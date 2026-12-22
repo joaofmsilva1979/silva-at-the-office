@@ -1,4 +1,5 @@
 import { musicPlaying } from './sfx.js';
+import { quoiDeNeuf, suivreMisesAJour } from './nouveautes.js';
 import Phaser from 'phaser';
 import { Title } from './scenes/Title.js';
 import { Game } from './scenes/Game.js';
@@ -24,6 +25,9 @@ class Boot extends Phaser.Scene {
   }
   create() { this.scene.start('Title'); }
 }
+
+suivreMisesAJour();
+setTimeout(quoiDeNeuf, 1500);
 
 window.jeu = new Phaser.Game({
   type: Phaser.AUTO,
