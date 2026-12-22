@@ -444,7 +444,9 @@ export class Game extends Phaser.Scene {
       if (!s && !pole && !nearDoor && !this.doorLock && !this.voice.goal && (inp.up || (inp.down && !nearTrap))) {
         const goal = inp.up ? 'up' : 'down';
         const t = this.voiceTarget(goal);
-        if (t && Math.abs(t.x - p.x) < 100) { this.voice.goal = goal; this.doorLock = true; return; }
+        // le tableau (ou la sono) : ▲ y mène de n'importe où sur son étage (João signalait « ne réagit pas » de loin)
+        const toSwitch = t && this.sw && !this.lit && goal === 'up' && t.x === this.sw.x;
+        if (t && (Math.abs(t.x - p.x) < 100 || toSwitch)) { this.voice.goal = goal; this.doorLock = true; return; }
       }
       // Hop est un bouton à part : ▲▼ ne servent qu'aux escaliers, portes, trappes et à l'ascenseur
       if (!this.actLock && (inp.act || (inp.throw && p.carry))) {
