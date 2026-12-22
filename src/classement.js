@@ -80,7 +80,7 @@ const vPseudo = voile(`
   <div class="jj-err" id="jj-ps-err"></div>
   <button class="jj-btn" id="jj-ps-ok">Publier mon score</button>
   <button class="jj-btn second" id="jj-ps-non">Pas maintenant</button>
-  <p class="jj-note">Seuls le pseudo et le score sont publiés. Pas de vrai nom, pas d'e-mail.</p>`);
+  <p class="jj-note">Pseudo, score, niveau et date sont publics. Pas de vrai nom, pas d'e-mail. Détails : « Confidentialité », sur l’écran titre.</p>`);
 const vTop = voile(`
   <h2>🏆 Classement</h2>
   <table><tbody id="jj-top"></tbody></table>

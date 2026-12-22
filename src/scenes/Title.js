@@ -1,3 +1,4 @@
+import { VERSION } from '../nouveautes.js';
 import Phaser from 'phaser';
 import { unlockAudio, sfx } from '../sfx.js';
 import { FONT, makeTextures, drawBackground } from '../draw.js';
@@ -34,6 +35,10 @@ export class Title extends Phaser.Scene {
     const inst = this.add.text(W / 2, 900 + OY, 'Installer le jeu comme une app ↗', { fontFamily: FONT, fontSize: '19px', fontStyle: 'bold', color: '#f2b84b', backgroundColor: '#0d1226', padding: { x: 16, y: 10 } })
       .setOrigin(0.5).setInteractive({ useHandCursor: true });
     inst.on('pointerdown', (ptr, x, y, ev) => { ev.stopPropagation(); this.started = true; window.location.href = 'install.html'; });
+
+    const infos = this.add.text(W / 2, 940 + OY, `Confidentialité et mentions légales · v${VERSION}`, { fontFamily: FONT, fontSize: '15px', color: '#fff6e6', padding: { x: 16, y: 8 } })
+      .setOrigin(0.5).setInteractive({ useHandCursor: true });
+    infos.on('pointerdown', (ptr, x, y, ev) => { ev.stopPropagation(); this.started = true; window.location.href = 'confidentialite.html'; });
 
     const go = () => {
       if (this.started) return;
