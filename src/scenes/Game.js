@@ -145,7 +145,7 @@ export class Game extends Phaser.Scene {
     this.walkClock = 0;
     this.invuln = 1500 + 500 * this.assist; // départ en douceur : quelques instants sans danger
     setMusicRate(1);
-    if (this.sw) this.setupDark();
+    if (this.sw && this.sw.lights?.length) this.setupDark();
     startMusic(L.time ?? 'dawn');
     this.events.once('shutdown', () => stopMusic());
     this.ended = false;
@@ -371,7 +371,7 @@ export class Game extends Phaser.Scene {
     this.updateBoxes(dt);
     this.updateShots(dt);
     this.updateRain(dt);
-    const hop = this.player.carry ? 'LANCE' : this.onceReamNear(this.player) ? 'PRENDS' : this.player.state === 'walk' && this.ropeNear(this.player) ? 'CORDE' : 'HOP';
+    const hop = this.player.carry && !(this.player.carry.once && this.player.state === 'walk' && this.ropeNear(this.player)) ? 'LANCE' : this.onceReamNear(this.player) ? 'PRENDS' : this.player.state === 'walk' && this.ropeNear(this.player) ? 'CORDE' : 'HOP';
     if (this.hopLabel && this.hopLabel.text !== hop) this.hopLabel.setText(hop).setFontSize(hop === 'HOP' ? 24 : 19);
     if (hop === 'CORDE') this.tip('rope', 'Près du trou, HOP devient CORDE : João se balance de l’autre côté.');
     if (this.player.carry) this.carryImg.setPosition(this.player.x, this.player.spr.y - 240 * this.joaoScale - 16);
@@ -449,7 +449,9 @@ export class Game extends Phaser.Scene {
       // Hop est un bouton à part : ▲▼ ne servent qu'aux escaliers, portes, trappes et à l'ascenseur
       if (!this.actLock && (inp.act || (inp.throw && p.carry))) {
         this.actLock = true;
-        if (p.carry) { this.throwReam(p); return; }
+        // la dernière ramette en main ne doit pas empêcher de prendre la corde (niveau 12)
+        const ropeFirst = p.carry?.once && this.ropeNear(p);
+        if (p.carry && !ropeFirst) { this.throwReam(p); return; }
         const once = this.onceReamNear(p);
         if (once) { this.pickReam(p, once); return; }
         const hole = this.ropeNear(p);
@@ -520,6 +522,69 @@ export class Game extends Phaser.Scene {
     g.lineStyle(2, COL.ink, 1); g.strokeRect(o.x - 4, F[o.top] - room + 20, 8, F[o.bottom] - F[o.top] + room - 20);
     // plaque rouge en haut, pour le repérer
     g.fillStyle(0xe0453a, 1); g.fillCircle(o.x, F[o.top] - room + 34, 9); g.lineStyle(3, COL.ink, 1); g.strokeCircle(o.x, F[o.top] - room + 34, 9);
+  }
+
+  // ---------- fin de la saison 1 : le concert (niveau 12) ----------
+  concert() {
+    const F = this.L.floors, top = F.length - 1, y = F[top], sk = this.sk;
+    startMusic('concert');
+    const g = this.add.graphics().setDepth(6);
+    g.fillStyle(0x3a1f2b, 1); g.fillRect(170, y - 12, 200, 12);
+    g.lineStyle(3, COL.ink, 1); g.strokeRect(170, y - 12, 200, 12);
+    for (const sx of [150, 390]) { g.fillStyle(0x222633, 1); g.fillRect(sx - 14, y - 70, 28, 70); g.fillStyle(0x555b70, 1); g.fillCircle(sx, y - 48, 9); g.fillCircle(sx, y - 20, 9); }
+    // João sur scène, guitare en main
+    const p = this.player;
+    p.spr.setTexture('joao_eureka').setFlipX(false).setAlpha(1).setPosition(270, y - 12).setDepth(8);
+    this.carryImg?.setVisible(false);
+    const gt = this.add.graphics().setDepth(9);
+    gt.fillStyle(0xc8743a, 1); gt.fillEllipse(282, y - 70 * sk, 30, 38); gt.lineStyle(2, COL.ink, 1); gt.strokeEllipse(282, y - 70 * sk, 30, 38);
+    gt.fillStyle(0x3a1f2b, 1); gt.fillCircle(282, y - 70 * sk, 5); gt.fillRect(278, y - 130 * sk, 6, 50);
+    this.tweens.add({ targets: [p.spr, gt], y: '-=6', duration: 260, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+    // la famille danse devant la scène
+    [['eugenie_0', 0.95, 110], ['charlie_0', 0.8, 430], ['popcorn_face', 0.9 * 240 / 150 * 0.62, 470]].forEach(([k, s, x], i) => {
+      const img = this.add.image(x, y + 2, k).setOrigin(0.5, 1).setScale(this.joaoScale * s).setDepth(7);
+      this.tweens.add({ targets: img, y: y - 10, angle: { from: -6, to: 6 }, duration: 320 + i * 40, yoyo: true, repeat: -1 });
+    });
+    // les ennuis aussi : réconciliation, tout le monde danse à l'étage du dessous
+    this.enemies.forEach((e) => { e.spr.setVisible(false); e.zzz?.destroy(); e.eyes?.destroy(); e.out = true; });
+    const fy = F[top - 1];
+    ['gobetout', 'bourrage', 'pourriel', 'dingding', 'accuse', 'pivotin'].forEach((t, i) => {
+      const def = ENEMY[t];
+      const img = this.add.image(80 + i * 76, fy + 2, def.tex).setOrigin(0.5, 1).setScale(def.scale * sk).setDepth(7);
+      this.tweens.add({ targets: img, y: fy - 12, angle: { from: -10, to: 10 }, delay: 300 + i * 120, duration: 300 + (i % 3) * 60, yoyo: true, repeat: -1 });
+    });
+    // notes de musique
+    this.time.addEvent({ delay: 280, repeat: 18, callback: () => {
+      const n = this.add.text(270 + Phaser.Math.Between(-30, 40), y - 140 * sk, Phaser.Utils.Array.GetRandom(['♪', '♫', '♬']), { fontFamily: FONT, fontSize: '26px', color: '#f2b84b' }).setDepth(43);
+      this.tweens.add({ targets: n, y: n.y - 70, x: n.x + Phaser.Math.Between(-30, 30), alpha: 0, duration: 1200, onComplete: () => n.destroy() });
+    } });
+    // sono branchée : guirlande et feu d'artifice
+    if (this.lit) {
+      const cols = [0xe0453a, 0xf2b84b, 0x5fbf6a, 0x4f8fd8];
+      const gy = y - (F[top - 1] - y) + 18;
+      for (let x = 40, i = 0; x <= W - 40; x += 26, i++) {
+        const b = this.add.circle(x, gy + Math.sin(x / 40) * 5, 4, cols[i % 4]).setDepth(41);
+        this.tweens.add({ targets: b, alpha: 0.3, duration: 300, yoyo: true, repeat: -1, delay: i * 50 });
+      }
+      this.time.addEvent({ delay: 650, repeat: 6, callback: () => {
+        const cx = Phaser.Math.Between(80, W - 80), cy = gy + Phaser.Math.Between(20, 60), c = Phaser.Utils.Array.GetRandom(cols);
+        sfx.bip?.();
+        for (let k = 0; k < 12; k++) {
+          const s = this.add.circle(cx, cy, 3, c).setDepth(44), a = (k / 12) * Math.PI * 2;
+          this.tweens.add({ targets: s, x: cx + Math.cos(a) * 44, y: cy + Math.sin(a) * 44, alpha: 0, duration: 700, onComplete: () => s.destroy() });
+        }
+      } });
+    }
+    // fin de la saison 1
+    this.time.delayedCall(2600, () => {
+      const box = this.add.container(W / 2, this.topY + 470).setDepth(45).setAlpha(0);
+      const bg = this.add.rectangle(0, 0, 420, 150, 0xfff6e6).setStrokeStyle(5, COL.gold);
+      const t1 = this.add.text(0, -36, 'Fin de la saison 1', { fontFamily: FONT, fontSize: '30px', fontStyle: 'bold', color: '#3a1f2b' }).setOrigin(0.5);
+      const t2 = this.add.text(0, 10, 'Merci d’avoir joué !', { fontFamily: FONT, fontSize: '20px', fontStyle: 'bold', color: '#b8774a' }).setOrigin(0.5);
+      const t3 = this.add.text(0, 44, 'La saison 2 arrive…', { fontFamily: FONT, fontSize: '18px', color: '#3a1f2b' }).setOrigin(0.5);
+      box.add([bg, t1, t2, t3]);
+      this.tweens.add({ targets: box, alpha: 1, scale: { from: 0.6, to: 1 }, duration: 500, ease: 'Back.out' });
+    });
   }
 
   // ---------- photocopieuse et affiche du concert (niveau 11) ----------
@@ -639,7 +704,7 @@ export class Game extends Phaser.Scene {
       this.enemies.forEach((e) => e.eyes?.destroy());
     }
     this.score += 200; this.refreshHud?.();
-    const t = this.add.text(this.sw.x - 40, y - 120 * this.sk, 'Lumière !', {
+    const t = this.add.text(this.sw.x - 40, y - 120 * this.sk, this.sw.kind === 'sono' ? 'Sono branchée !' : 'Lumière !', {
       fontFamily: FONT, fontSize: '18px', fontStyle: 'bold', color: '#3a1f2b', backgroundColor: '#fff6e6', padding: { x: 8, y: 4 },
     }).setOrigin(0.5, 1).setDepth(42);
     this.tweens.add({ targets: t, alpha: 0, delay: 1400, duration: 400, onComplete: () => t.destroy() });
@@ -1722,8 +1787,9 @@ export class Game extends Phaser.Scene {
     if (this.L.finale === 'bridge') this.bridge();
     if (this.L.finale === 'lights') this.cityLights();
     if (this.L.finale === 'poster') this.poster();
+    if (this.L.finale === 'concert') this.concert();
     // la scène de fin a le temps d'être vue avant le panneau
-    this.time.delayedCall(this.L.finale ? 2800 : 1300, () => {
+    this.time.delayedCall(this.L.finale === 'concert' ? 6000 : this.L.finale ? 2800 : 1300, () => {
       const next = LEVELS[this.levelIndex + 1];
       const debut = this.registry.get('runStart') ?? Date.now();
       apresVictoire({ score: this.score, niveau: this.L.num, duree_s: Math.round((Date.now() - debut) / 1000) });
