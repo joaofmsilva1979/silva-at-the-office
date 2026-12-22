@@ -428,7 +428,7 @@ export class Game extends Phaser.Scene {
         ? L.stairs.find((s) => s.from === p.floor && Math.abs(p.x - s.bx) < 20)
         : inp.down ? L.stairs.find((s) => s.from + 1 === p.floor && Math.abs(p.x - s.tx) < 20) : null;
       const nearDoor = L.doors.some((d) => d.floor === p.floor && Math.abs(p.x - d.x) < 22);
-      if (inp.up && !s && !this.doorLock && this.sw && !this.lit && this.sw.floor === p.floor && Math.abs(p.x - this.sw.x) < 22) {
+      if ((inp.up || inp.down) && !s && !this.doorLock && this.sw && !this.lit && this.sw.floor === p.floor && Math.abs(p.x - this.sw.x) < 30) {
         this.doorLock = true; this.voice.goal = null; this.voice.move = 0;
         this.lightsOn(); return;
       }
@@ -706,10 +706,29 @@ export class Game extends Phaser.Scene {
       this.enemies.forEach((e) => e.eyes?.destroy());
     }
     this.score += 200; this.refreshHud?.();
-    const t = this.add.text(this.sw.x - 40, y - 120 * this.sk, this.sw.kind === 'sono' ? 'Sono branchée !' : 'Lumière !', {
+    // sono : sans noir à chasser, il faut un effet qui reste, sinon le joueur croit que rien n'a marché
+    if (this.sw.kind === 'sono') this.sonoOn(y);
+    const t = this.add.text(Math.max(110, this.sw.x - 40), y - 120 * this.sk, this.sw.kind === 'sono' ? 'Sono branchée !' : 'Lumière !', {
       fontFamily: FONT, fontSize: '18px', fontStyle: 'bold', color: '#3a1f2b', backgroundColor: '#fff6e6', padding: { x: 8, y: 4 },
     }).setOrigin(0.5, 1).setDepth(42);
-    this.tweens.add({ targets: t, alpha: 0, delay: 1400, duration: 400, onComplete: () => t.destroy() });
+    this.tweens.add({ targets: t, alpha: 0, delay: this.sw.kind === 'sono' ? 2600 : 1400, duration: 400, onComplete: () => t.destroy() });
+  }
+
+  sonoOn(y) {
+    startMusic('concert');
+    const F = this.L.floors, f = this.sw.floor;
+    const top = y - ((F[f - 1] ?? y + 140) - y) + 14;
+    const cols = [0xff5a5a, 0xf2c230, 0x5ad17a, 0x5a9aff, 0xd06aff];
+    for (let x = 64, i = 0; x <= 476; x += 26, i++) {
+      const d = this.add.circle(x, top + (i % 2) * 6, 5, cols[i % cols.length]).setDepth(8);
+      this.tweens.add({ targets: d, alpha: 0.3, duration: 400, delay: (i % 3) * 130, yoyo: true, repeat: -1 });
+    }
+    this.time.addEvent({ delay: 650, loop: true, callback: () => {
+      const n = this.add.text(this.sw.x + Phaser.Math.Between(-10, 10), y - 96, Phaser.Utils.Array.GetRandom(['♪', '♫', '♬']), {
+        fontFamily: FONT, fontSize: '24px', fontStyle: 'bold', color: '#f2c230', stroke: '#3a1f2b', strokeThickness: 4,
+      }).setOrigin(0.5).setDepth(30);
+      this.tweens.add({ targets: n, y: n.y - 60, x: n.x + Phaser.Math.Between(-30, 30), alpha: 0, duration: 1400, onComplete: () => n.destroy() });
+    } });
   }
 
   // fin du niveau 10 : les fenêtres du quartier se rallument, guirlande sur la façade

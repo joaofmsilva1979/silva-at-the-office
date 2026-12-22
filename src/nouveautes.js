@@ -1,9 +1,9 @@
 // « Quoi de neuf ? » : montré une fois par version aux joueurs qui avaient déjà joué.
 // À chaque publication : monter VERSION et réécrire NOTES (3 lignes max, mots de joueur).
-export const VERSION = '1.18';
+export const VERSION = '1.19';
 const NOTES = [
   '🎸 <b>Niveau 12</b> : le concert sur le toit, fin de la saison 1 !',
-  '🔌 La sono et le tableau électrique : ▲ y emmène João de partout sur l’étage.',
+  '🔌 Niveau 12 : branche la sono (▲ ou ▼ devant) et le toit s’allume en musique !',
   '📄 <b>Niveau 11</b> : la dernière ramette (le bouton dit PRENDS).',
 ];
 
