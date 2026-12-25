@@ -1,10 +1,10 @@
 // « Quoi de neuf ? » : montré une fois par version aux joueurs qui avaient déjà joué.
 // À chaque publication : monter VERSION et réécrire NOTES (3 lignes max, mots de joueur).
-export const VERSION = '1.21';
+export const VERSION = '1.22';
 const NOTES = [
-  '🏢 <b>Saison 2 : l’immeuble vit !</b> 5 nouveaux niveaux, du 13 au 17.',
-  '🛝 Un toboggan, un étage inondé et un sol qui glisse.',
-  '🛋️ Des déménageurs, un électricien et des WC souvent occupés.',
+  '🏢 <b>Saison 2 : l’immeuble vit !</b> Niveaux 13 à 17.',
+  '👥 De nouveaux collègues se promènent dans les étages.',
+  '🕴️ Quand l’homme en costume passe, les ennuis s’écartent.',
 ];
 
 export function quoiDeNeuf() {

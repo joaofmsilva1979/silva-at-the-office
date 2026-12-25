@@ -3,6 +3,7 @@
 Usage : uv run --with pillow python tools/sprites.py
 Les planches originales ne sont jamais modifiées.
 """
+import json
 from pathlib import Path
 from PIL import Image, ImageDraw
 
@@ -106,3 +107,48 @@ save(scale_h(views(Image.open(ch).convert("RGBA"))[0], H_PERSO), "charlie_0")
 pop = views(Image.open(GD / "popcorn/Tawny dog eight-view sprite sheet.png").convert("RGBA"))
 for i, name in ((0, "popcorn_face"), (3, "popcorn_profil"), (4, "popcorn_court_1"), (7, "popcorn_court_2")):
     save(scale_h(pop[i], 150), name)
+
+# Collègues et passants (planches 8 vues de João, 2026-12-26) : face, dos, gauche, droite, marche ×2, course ×2.
+# Les fichiers publiés portent le nom du rôle, jamais celui d'une personne.
+# rôle → dossier et vues : le tableau reste avec les planches, hors du dépôt public
+GENS = {k: (o["dossier"], o["vues"]) for k, o in json.loads((GD / "gens.json").read_text()).items()}
+
+
+def huit_vues(sheet):
+    # grille 4 × 2 : on coupe là où il y a le moins de dessin autour du milieu (parfois quelques pixels entre les rangées)
+    W, H = sheet.size
+    a = sheet.getchannel("A")
+    plein = lambda y: sum(a.getpixel((x, y)) > 0 for x in range(0, W, 2))
+    m = min(range(H // 2 - 30, H // 2 + 30), key=lambda y: (plein(y), abs(y - H // 2)))
+    out = []
+    for y0, y1 in ((0, m), (m, H)):
+        band = sheet.crop((0, y0, W, y1))
+        out += [trim(band.crop((x0, 0, x1, band.height))) for x0, x1 in panels(band, min_gap=15, min_w=60)]
+    return out
+
+
+def ferme_les_yeux(im):
+    # le dormeur : le blanc des yeux et la pupille prennent la couleur de la peau, il reste l'arrondi du bas
+    W, H = im.size
+    px = im.load()
+    zone = [(x, y) for y in range(int(H * 0.15), int(H * 0.38)) for x in range(int(W * 0.2), int(W * 0.8)) if px[x, y][3] > 200 and min(px[x, y][:3]) > 215]
+    peau = px[W // 2, int(H * 0.36)]
+    for cote in (0, 1):
+        pts = [p for p in zone if (p[0] > W / 2) == bool(cote)]
+        x0, x1 = min(p[0] for p in pts), max(p[0] for p in pts)
+        y0, y1 = min(p[1] for p in pts), max(p[1] for p in pts)
+        d = ImageDraw.Draw(im)
+        d.ellipse((x0 - 4, y0 - 5, x1 + 4, y1 + 4), fill=peau)
+        d.arc((x0 - 2, y0 - 8, x1 + 2, y1 + 1), 15, 165, fill=(46, 21, 32, 255), width=5)
+    return im
+
+
+for role, (dossier, vues) in GENS.items():
+    sheet = Image.open(GD / dossier / "planche_8_poses.png").convert("RGBA")
+    sheet.putalpha(sheet.getchannel("A").point(lambda a: 0 if a < 48 else a))
+    v = huit_vues(sheet)
+    assert len(v) == 8, (role, len(v))
+    k = H_PERSO / v[0].height
+    for n, i in enumerate(vues):
+        im = ferme_les_yeux(v[i].copy()) if role == "dormeur" else v[i]
+        save(im.resize((round(im.width * k), round(im.height * k)), Image.LANCZOS), f"gens_{role}" + (f"_{n + 1}" if len(vues) > 1 else ""))

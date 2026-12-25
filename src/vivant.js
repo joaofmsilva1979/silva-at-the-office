@@ -23,8 +23,8 @@ export function bulle(s, x, y, text, ms = 1600) {
   return t;
 }
 
-// Dessins livrés (public/sprites/gens_<nom>.png, 240 px de haut, source : tools/gens/dessiner.py).
-export const DESSINS = ['dormeur', 'salarie', 'menage', 'demenageur', 'electricien'];
+// Dessins livrés (public/sprites/gens_<nom>.png, 240 px de haut, planches de João découpées par tools/sprites.py).
+export const DESSINS = ['dormeur', 'electricien', ...['salarie', 'menage', 'porteur1', 'porteur2', 'accueil', 'costume'].flatMap((n) => [`${n}_1`, `${n}_2`])];
 
 export function texturesVivant(s) {
   if (s.textures.exists('f_vanne')) return;
@@ -114,14 +114,14 @@ export function setupVivant(s) {
   }
   if (L.mop) {
     const m = L.mop;
-    s.mop = { ...m, x: m.a, dir: 1, cells: new Map(), g: s.add.graphics().setDepth(5), img: gens('menage', m.a, m.floor), stick: s.add.graphics().setDepth(5) };
+    s.mop = { ...m, x: m.a, dir: 1, cells: new Map(), g: s.add.graphics().setDepth(5), img: gens('menage_1', m.a, m.floor), stick: s.add.graphics().setDepth(5) };
     const g = s.add.graphics().setDepth(2);
     panneau(g, m.a - 6, F[m.floor]); panneau(g, m.b + 6, F[m.floor]);
   }
   if (L.sofa) {
     const c = s.add.container(0, 0).setDepth(9).setVisible(false);
-    const a = s.add.image(-62, 3, 'gens_demenageur').setOrigin(0.5, 1).setScale(s.joaoScale * 0.95);
-    const b = s.add.image(62, 3, 'gens_demenageur').setOrigin(0.5, 1).setScale(s.joaoScale * 0.95).setFlipX(true);
+    const a = s.add.image(-62, 3, 'gens_porteur1_1').setOrigin(0.5, 1).setScale(s.joaoScale * 0.95);
+    const b = s.add.image(62, 3, 'gens_porteur2_1').setOrigin(0.5, 1).setScale(s.joaoScale * 0.95).setFlipX(true);
     const g = s.add.graphics(); canape(g, 0, -h * 0.42, 104);
     c.add([a, b, g]);
     s.sofa = { floors: L.sofa.floors, i: 0, dir: 1, wait: 3, on: false, x: 0, img: c, a, b, t: 0 };
@@ -129,12 +129,12 @@ export function setupVivant(s) {
   if (L.ladder) {
     const o = L.ladder, y = F[o.floor], lh = Math.min(room(s, o.floor) * 0.42, 74);
     const g = s.add.graphics().setDepth(10); escabeau(g, o.x, y, lh, 28);
-    // l'électricien travaille au plafond : on le réduit pour qu'il tienne sous le plancher du dessus
-    const place = room(s, o.floor) - 20 - lh;
-    const img = s.add.image(o.x, y - lh + 3, 'gens_electricien').setOrigin(0.5, 1).setScale(Math.min(s.joaoScale * 0.95, place / 240)).setDepth(9);
+    const img = gens('electricien', o.x, o.floor, 3); // debout derrière l'escabeau, à la taille des autres
     s.tweens.add({ targets: img, angle: { from: -3, to: 3 }, duration: 500, yoyo: true, repeat: -1 });
-    s.ladder = { ...o, img, top: y - lh };
+    s.ladder = { ...o, img, top: y };
   }
+  s.passants = (L.passants ?? []).map((o) => ({ ...o, t: o.every * 0.4, dir: 1, img: gens(`${o.who}_1`, -60, o.floor, 0).setVisible(false) }));
+  s.passants.forEach((o) => s.children.moveBelow(o.img, s.player.spr)); // derrière João, qui est à la profondeur 0
   if (L.cuts) s.cut = { ...L.cuts, t: L.cuts.every, off: 0, warned: false };
 }
 
@@ -290,6 +290,7 @@ export function updateVivant(s, dt) {
     sfx.fall(); bulle(s, o.x, F[o.floor] - 70 * s.sk, 'Hein ?!');
   }
   if (s.mop) updateMop(s, dt);
+  s.passants?.forEach((o) => updatePassant(s, o, dt, on));
   if (s.wc && on) updateWc(s, dt);
   if (s.sofa) updateSofa(s, dt, on);
   if (s.cut && (on || s.cut.off > 0)) updateCut(s, dt); // une coupure en cours se termine même si le niveau est fini
@@ -316,6 +317,36 @@ function updateWater(s, dt) {
   for (let i = 0; i < 6; i++) { const k = (w.t * 0.8 + i * 0.37) % 1; g.fillEllipse(80 + i * 76, top + k * k * (y - h - top), 4, 9); }
 }
 
+// deux dessins de marche en alternance
+const pas = (img, role, t) => img.setTexture(`gens_${role}_${1 + (Math.floor(t * 5) % 2)}`);
+
+// Les passants traversent un étage derrière João, sans jamais le gêner.
+// costume : les ennuis s'écartent, il en sonne un par passage. accueil : +100 à la première rencontre.
+function updatePassant(s, o, dt, on) {
+  const y = s.L.floors[o.floor], p = s.player;
+  if (!o.on) {
+    if (!on || (o.t -= dt) > 0) return;
+    o.on = true; o.fait = false; o.x = o.dir > 0 ? MIN_X - 6 : MAX_X + 6; o.k = 0;
+    o.img.setVisible(true).setAlpha(0).setFlipX(o.dir < 0);
+    s.tweens.add({ targets: o.img, alpha: 1, duration: 250 });
+  }
+  o.k += dt; o.x += o.dir * 62 * dt;
+  pas(o.img, o.who, o.k).setPosition(o.x, y + 3);
+  const haut = y - 245 * s.joaoScale;
+  if (o.who === 'costume' && !o.fait && on) {
+    const e = s.enemies.find((q) => !q.out && !q.trapped && !(q.stun > 0) && q.waitFloor == null && q.state === 'walk' && q.floor === o.floor && Math.abs(q.x - o.x) < 34);
+    if (e) { o.fait = true; s.stunEnemy(e, 0); bulle(s, o.x, haut, 'Pardon.', 1200); }
+  }
+  if (o.who === 'accueil' && !o.salut && on && p.floor === o.floor && p.state === 'walk' && Math.abs(p.x - o.x) < 40) {
+    o.salut = true; s.score += 100; s.refreshHud(); sfx.bip();
+    bulle(s, o.x, haut, 'Bonjour João ! +100', 1600);
+  }
+  if (o.dir > 0 ? o.x > MAX_X + 6 : o.x < MIN_X - 6) {
+    o.on = false; o.t = o.every; o.dir = -o.dir;
+    s.tweens.add({ targets: o.img, alpha: 0, duration: 200, onComplete: () => { if (!o.on) o.img.setVisible(false); } });
+  }
+}
+
 function updateMop(s, dt) {
   const m = s.mop, y = s.L.floors[m.floor];
   m.x += m.dir * 34 * dt;
@@ -329,7 +360,7 @@ function updateMop(s, dt) {
     m.g.fillStyle(0x8fd8ff, Math.min(0.85, 0.2 + r / DRY)); m.g.fillRect(c * CELL, y - 4, CELL, 8);
     m.g.fillStyle(0xffffff, Math.min(0.9, r / DRY)); m.g.fillRect(c * CELL + 4, y - 3, 8, 2);
   }
-  m.img.setPosition(m.x, y + 3).setFlipX(m.dir < 0);
+  pas(m.img, 'menage', s.time.now / 2200).setPosition(m.x, y + 3).setFlipX(m.dir < 0);
   const k = Math.sin(s.time.now / 160) * 8, h = 110 * s.joaoScale;
   m.stick.clear(); m.stick.lineStyle(5, COL.ink, 1); m.stick.lineBetween(m.x + m.dir * 8, y - h, m.x + m.dir * (28 + k), y - 5);
   m.stick.lineStyle(3, 0xc98a55, 1); m.stick.lineBetween(m.x + m.dir * 8, y - h, m.x + m.dir * (28 + k), y - 5);
@@ -351,7 +382,7 @@ function updateWc(s, dt) {
   w.busy = !w.busy;
   w.t = w.busy ? 6 : 7;
   w.lights.forEach((l) => l.setFillStyle(w.busy ? 0xe0453a : 0x4cc36b));
-  const img = s.add.image(x, y + 3, 'gens_salarie').setOrigin(0.5, 1).setScale(s.joaoScale * 0.95).setDepth(8);
+  const img = s.add.image(x, y + 3, 'gens_salarie_1').setOrigin(0.5, 1).setScale(s.joaoScale * 0.95).setDepth(8);
   if (w.busy) {
     img.setPosition(x - 60, y + 3).setAlpha(0);
     s.tweens.add({ targets: img, x, alpha: 1, duration: 500, onComplete: () => { sfx.door(); img.destroy(); } });
@@ -387,7 +418,7 @@ function updateSofa(s, dt, on) {
   }
   o.t += dt; o.x += o.dir * 88 * dt;
   o.img.setPosition(o.x, F[f] + Math.abs(Math.sin(o.t * 9)) * -3);
-  o.a.setAngle(Math.sin(o.t * 9) * 4); o.b.setAngle(-Math.sin(o.t * 9) * 4);
+  pas(o.a, 'porteur1', o.t); pas(o.b, 'porteur2', o.t);
   if (on && p.floor === f && p.state === 'walk' && Math.abs(p.x - o.x) < SOFA_HALF) {
     const side = p.x < o.x ? -1 : 1;
     const x = o.x + side * SOFA_HALF;

@@ -524,6 +524,7 @@ export const LEVELS = [
     poles: [{ top: 3, bottom: 1, x: 485 }],
     doors: [],
     traps: [{ floor: 2, x: 320 }],
+    passants: [{ who: 'accueil', floor: 1, every: 12 }],
     finale: 'bateau',
     family: [
       { who: 'charlie', kind: 'floor', floor: 1, x: 390, delay: 300, stay: 4500, say: 'Papa, la vanne est au sous-sol, la roue rouge !' },
@@ -566,6 +567,7 @@ export const LEVELS = [
     ],
     traps: [{ floor: 2, x: 150 }],
     exit: { floor: 1, x: 390 },
+    passants: [{ who: 'costume', floor: 2, every: 14 }],
     finale: 'toboggan',
     family: [
       { who: 'charlie', kind: 'floor', floor: 3, x: 410, delay: 300, stay: 4500, say: 'Papa ! Le toboggan ! ▼ et tu files !' },
@@ -606,6 +608,7 @@ export const LEVELS = [
     dog: { floor: 3, x: 260 },
     hiddenCup: [3, 380],
     exit: { floor: 0, x: 275 },
+    passants: [{ who: 'accueil', floor: 1, every: 12 }],
     finale: 'glisse',
     family: [
       { who: 'charlie', kind: 'floor', floor: 0, x: 120, delay: 300, stay: 4500, say: 'Papa, attire Bourrage sur le sol mouillé !' },
@@ -647,6 +650,7 @@ export const LEVELS = [
     doors: [],
     traps: [{ floor: 1, x: 270 }],
     exit: { floor: 0, x: 405 },
+    passants: [{ who: 'accueil', floor: 4, every: 12 }],
     finale: 'canape',
     family: [
       { who: 'charlie', kind: 'floor', floor: 2, x: 110, delay: 300, stay: 4500, say: 'Déjà 3 allers-retours, et ils cherchent encore où le poser !' },
@@ -692,6 +696,7 @@ export const LEVELS = [
     dog: { floor: 4, x: 260 },
     hiddenCup: [4, 390],
     exit: { floor: 2, x: 92 },
+    passants: [{ who: 'costume', floor: 3, every: 14 }],
     finale: 'electricien',
     family: [
       { who: 'charlie', kind: 'floor', floor: 1, x: 380, delay: 300, stay: 4500, say: 'Papa, passe sous l’escabeau avec ▼ !' },
