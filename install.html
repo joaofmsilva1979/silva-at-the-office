@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Silva @ the office</title>
+  <!-- iPhone : « Sur l'écran d'accueil » depuis cette page doit donner la même icône et le même nom que le jeu -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Silva @ the office" />
+  <meta name="theme-color" content="#172040" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+  <link rel="icon" href="icons/icon-192.png" />
+  <script>
+    // ouverte depuis l'écran d'accueil, cette page envoie directement au jeu
+    if (navigator.standalone || matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches) location.replace('./');
+  </script>
+  <style>
+    :root { --navy: #172040; --cream: #fff6e6; --gold: #f2b84b; --ink: #3a1f2b; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--navy); color: var(--cream); font: 17px/1.55 "Trebuchet MS", "Avenir Next", Verdana, sans-serif; }
+    main { max-width: 680px; margin: 0 auto; padding: 32px 20px 48px; }
+    header { display: flex; align-items: center; gap: 16px; }
+    header img { width: 72px; height: 72px; border-radius: 18px; }
+    h1 { margin: 0; font-size: 30px; }
+    .sub { color: var(--gold); margin: 4px 0 0; }
+    section { background: rgba(255, 255, 255, .06); border: 2px solid rgba(242, 184, 75, .35); border-radius: 18px; padding: 18px 22px; margin-top: 20px; }
+    h2 { margin: 0 0 8px; font-size: 21px; color: var(--gold); }
+    ol { margin: 0; padding-left: 22px; }
+    li { margin: 4px 0; }
+    b { color: #fff; }
+    .play { display: inline-block; margin-top: 26px; background: var(--gold); color: var(--navy); font-weight: bold; font-size: 20px; padding: 12px 26px; border-radius: 14px; text-decoration: none; }
+    .note { color: #c9cbe0; font-size: 15px; margin-top: 22px; }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <img src="icons/icon-192.png" alt="" />
+    <div>
+      <h1>Installer Silva @ the office</h1>
+      <p class="sub">Le jeu s’installe comme une app, sans passer par un store, et marche ensuite sans internet.</p>
+    </div>
+  </header>
+
+  <section>
+    <h2>iPhone et iPad</h2>
+    <ol>
+      <li>Ouvre le jeu dans <b>Safari</b>.</li>
+      <li>Touche le bouton <b>Partager</b> (le carré avec une flèche vers le haut).</li>
+      <li>Choisis <b>Sur l’écran d’accueil</b>, puis <b>Ajouter</b>.</li>
+      <li>Lance le jeu depuis sa nouvelle icône, téléphone à la verticale.</li>
+    </ol>
+  </section>
+
+  <section>
+    <h2>Android</h2>
+    <ol>
+      <li>Ouvre le jeu dans <b>Chrome</b>.</li>
+      <li>Touche le menu <b>⋮</b> en haut à droite.</li>
+      <li>Choisis <b>Installer l’application</b> (ou <b>Ajouter à l’écran d’accueil</b>).</li>
+    </ol>
+  </section>
+
+  <section>
+    <h2>Mac et PC</h2>
+    <ol>
+      <li>Ouvre le jeu dans <b>Chrome</b> ou <b>Edge</b>.</li>
+      <li>Clique sur l’icône <b>Installer</b> à droite de la barre d’adresse.</li>
+      <li>Sur Mac avec Safari : menu <b>Fichier → Ajouter au Dock</b>.</li>
+    </ol>
+  </section>
+
+  <section>
+    <h2>Comment jouer</h2>
+    <p><b>Le but :</b> ramasse toutes les tasses de café du niveau.</p>
+    <ol>
+      <li><b>◀ ▶</b> (ou <b>← →</b>) : marcher.</li>
+      <li><b>▲ ▼</b> (ou <b>↑ ↓</b>) : prendre un escalier, une porte ou l’ascenseur. Tout près suffit : João y va seul.</li>
+      <li><b>▼ sur la plaque rayée</b> : la trappe s’ouvre, l’ennui qui marche dessus reste coincé.</li>
+      <li><b>▼ en haut du poteau rouge</b> : João glisse jusqu’en bas et sonne les ennuis à l’arrivée. On ne le remonte pas.</li>
+      <li><b>Près d’un trou de chantier</b>, HOP devient <b>CORDE</b> : João se balance de l’autre côté.</li>
+      <li><b>Sur la dernière ramette</b> (niveau 11), HOP devient <b>PRENDS</b>. Tu peux aussi la laisser : +500 si tu finis sans elle.</li>
+      <li><b>▲ devant le tableau électrique</b> (panne de courant) : la lumière revient dans les étages noirs.</li>
+      <li><b>▼ sous l’arche rouge</b> : le toboggan te descend en diagonale. On ne le remonte pas.</li>
+      <li><b>▲ devant la vanne rouge</b> : l’eau s’en va. Dans l’eau, João glisse et ne saute pas.</li>
+      <li><b>Porte des WC</b> : au voyant vert, c’est un raccourci ; au rouge, c’est occupé.</li>
+      <li><b>▼ près de l’escabeau</b> : João passe dessous.</li>
+      <li><b>HOP</b> (ou <b>espace</b>) : João saute. S’il retombe sur un ennui, l’ennui est <b>sonné 4 s</b> (des étoiles tournent) : il ne fait plus mal, tu passes.</li>
+      <li><b>Ramette de papier</b> : marche dessus pour la prendre, João la porte au-dessus de sa tête. Le bouton HOP devient <b>LANCE</b> : touche-le (ou espace, ou dis « lance »), la ramette part tout droit devant João et sonne le premier ennui touché. Elle revient à sa place 5 s plus tard.</li>
+      <li><b>Carton</b> : pousse-le en marchant contre lui, il sonne l’ennui qu’il percute.</li>
+      <li><b>Double espresso</b> lancé par Eugénie : quelques secondes, tu vas plus vite et tu sonnes tout ce que tu touches.</li>
+      <li>Un ennui pas sonné te touche : une vie perdue, retour au début du niveau. Au début de chaque niveau, une fiche présente le nouvel ennui et comment s’en sortir ; le bouton <b>?</b> la rouvre (jeu en pause).</li>
+      <li><b>À la voix</b> (en option) : touche le micro en bas du jeu, puis dis <b>gauche</b>, <b>droite</b>, <b>stop</b>, <b>monte</b>, <b>descends</b>, <b>porte</b>, <b>trappe</b>, <b>lumière</b>, <b>vanne</b>, <b>toboggan</b>, <b>dessous</b>, <b>saute</b> ou <b>lance</b>. La reconnaissance passe par Apple ou Google et demande internet.</li>
+    </ol>
+  </section>
+
+  <a class="play" href="./">Jouer maintenant</a>
+  <p class="note">Une nouvelle version du jeu s’installe toute seule à la prochaine ouverture.</p>
+  <p class="note"><a href="confidentialite.html" style="color:var(--gold)">Confidentialité, éthique et mentions légales</a></p>
+</main>
+</body>
+</html>
