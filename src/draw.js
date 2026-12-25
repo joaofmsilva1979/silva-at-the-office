@@ -132,6 +132,11 @@ const SKY = {
   noon: { top: 0x2f8fe0, bottom: 0xc6ecff, city: 0x7d9cba, lit: 0.0 },
   evening: { top: 0x332463, bottom: 0xf0875a, city: 0x231a3f, lit: 0.45 },
   summer: { top: 0x5a4a9a, bottom: 0xffb26b, city: 0x6a4a6e, lit: 0.1 },
+  spring: { top: 0x7cc0ea, bottom: 0xfbe6ee, city: 0x8a9db8, lit: 0.02 },
+  blossom: { top: 0x4aa3e0, bottom: 0xffdbe6, city: 0x9aa9c4, lit: 0 },
+  heat: { top: 0xf0a03c, bottom: 0xffe9a8, city: 0xb87a4a, lit: 0 },
+  september: { top: 0x86b4c8, bottom: 0xffe2b0, city: 0x8a7a6a, lit: 0.03 },
+  dusk: { top: 0x2c1f52, bottom: 0xd9654a, city: 0x2a1c3c, lit: 0.3 },
   fog: { top: 0x3c4a66, bottom: 0x9aa7bd, city: 0x4d5a73, lit: 0.3 },
   blackout: { top: 0x0b1029, bottom: 0x1c2550, city: 0x0a0e20, lit: 0 },
   autumn: { top: 0x6b5a8e, bottom: 0xf2a65a, city: 0x5c4560, lit: 0.12 },
@@ -156,6 +161,15 @@ export function drawBackground(scene, moon = true, time = 'night') {
     // grand soleil couchant derrière la ville
     g.fillStyle(0xffd27a, 0.35); g.fillCircle(W - 120, H - 330, 90);
     g.fillStyle(0xffe09a, 1); g.fillCircle(W - 120, H - 330, 56);
+  } else if (time === 'heat') {
+    // canicule : soleil énorme et anneaux de chaleur
+    for (const [r, a] of [[150, 0.18], [115, 0.25], [80, 1]]) { g.fillStyle(0xfff6d0, a); g.fillCircle(W / 2, H * 0.17, r); }
+  } else if (time === 'blossom') {
+    g.fillStyle(0xfff3c4, 0.9); g.fillCircle(W - 100, H * 0.18, 46);
+  } else if (time === 'spring' || time === 'september') {
+    g.fillStyle(0xfff3c4, 0.8); g.fillCircle(100, H * 0.22, 44);
+  } else if (time === 'dusk') {
+    g.fillStyle(0xffb070, 0.6); g.fillCircle(80, H * 0.68, 62);
   } else if (time === 'fog') {
     // réverbères qui percent la brume
     for (const lx of [40, 170, W - 150, W - 30]) {
@@ -186,6 +200,12 @@ export function drawBackground(scene, moon = true, time = 'night') {
     if (time === 'snow') { g.fillStyle(0xffffff, 0.95); g.fillRoundedRect(x - 3, H - h - 6, w + 6, 12, 5); }
     for (let y = H - h + 10; y < H - 10; y += 18) for (let xx = x + 8; xx < x + w - 8; xx += 14)
       if (rnd.frac() < sky.lit) { g.fillStyle(COL.gold, rnd.realInRange(0.35, 0.9)); g.fillRect(xx, y, 6, 8); }
+  }
+  // arbres en fleurs au printemps, dorés en septembre
+  const leaf = { spring: [0xffb3d1, 0xffd3e4], blossom: [0xff9ec4, 0xffc4dc], september: [0xd98a3a, 0xe8b04a] }[time];
+  if (leaf) for (const x of [16, 130, 260, 400, W - 14]) {
+    g.fillStyle(0x7a5236, 1); g.fillRect(x - 5, H - 330, 10, 330);
+    [[0, -350, 46], [-30, -322, 34], [30, -322, 34], [0, -308, 34]].forEach(([dx, dy, r], i) => { g.fillStyle(leaf[i % 2], 1); g.fillCircle(x + dx, H + dy, r); });
   }
   // lune (pas en jeu : elle passait derrière le bandeau)
   if (!moon) return g;
@@ -269,7 +289,7 @@ function drawStair(g, x0, y0, x1, y1) {
 
 export function drawDoor(scene, d, y) {
   // chaque paire a sa couleur : A-B violet/vert d'eau, passage secret C-D vert sapin
-  const c = d.id === 'C' || d.id === 'D' ? 0x3f8f5a : d.id === 'A' ? COL.door : COL.doorB;
+  const c = d.wc ? 0xe8edf2 : d.id === 'C' || d.id === 'D' ? 0x3f8f5a : d.id === 'A' ? COL.door : COL.doorB;
   const g = scene.add.graphics();
   g.fillStyle(c);
   g.lineStyle(4, COL.ink);
@@ -279,7 +299,7 @@ export function drawDoor(scene, d, y) {
   g.fillRoundedRect(d.x - 14, y - 80, 28, 22, 4);
   g.fillStyle(COL.gold);
   g.fillCircle(d.x + 15, y - 42, 4);
-  scene.add.text(d.x, y - 69, d.id, { fontFamily: FONT, fontSize: '16px', fontStyle: 'bold', color: '#3a1f2b' }).setOrigin(0.5);
+  scene.add.text(d.x, y - 69, d.wc ? 'WC' : d.id, { fontFamily: FONT, fontSize: '16px', fontStyle: 'bold', color: '#3a1f2b' }).setOrigin(0.5);
   return g;
 }
 

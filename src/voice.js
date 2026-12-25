@@ -18,6 +18,9 @@ const WORDS = {
   trappe: 'trap', trap: 'trap', trappes: 'trap',
   lance: 'throw', lances: 'throw', jette: 'throw', jettes: 'throw', lancer: 'throw',
   lumiere: 'light', lumieres: 'light', allume: 'light', allumes: 'light', allumer: 'light',
+  vanne: 'valve', vannes: 'valve', eau: 'valve', robinet: 'valve',
+  toboggan: 'slide', glisse: 'slide',
+  dessous: 'under', escabeau: 'under', rampe: 'under',
   saute: 'jump', sautes: 'jump', sauter: 'jump', hop: 'jump', saut: 'jump',
 };
 

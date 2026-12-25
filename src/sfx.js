@@ -114,6 +114,16 @@ toss() { noise({ dur: 0.3, from: 600, to: 2400, vol: 0.12 }); },
   power() { tone({ f: 90, dur: 0.25, type: 'sawtooth', vol: 0.12 }); tone({ f: 880, dur: 0.12, type: 'triangle', vol: 0.16, at: 0.28 }); tone({ f: 1320, dur: 0.2, type: 'triangle', vol: 0.14, at: 0.4 }); },
   rope() { tone({ f: 520, to: 780, dur: 0.22, type: 'triangle', vol: 0.16 }); tone({ f: 780, to: 440, dur: 0.3, type: 'triangle', vol: 0.14, at: 0.25 }); },
   thunder() { noise({ dur: 1.1, from: 300, to: 60, vol: 0.22 }); },
+  slide() { noise({ dur: 0.9, from: 500, to: 2600, vol: 0.12 }); tone({ f: 900, to: 260, dur: 0.9, type: 'sine', vol: 0.16 }); },
+  slip() { tone({ f: 700, to: 1500, dur: 0.22, type: 'sine', vol: 0.13 }); },
+  splash() { noise({ dur: 0.25, from: 1800, to: 500, vol: 0.2 }); },
+  drain() { noise({ dur: 1.6, from: 1400, to: 160, vol: 0.18 }); [330, 392, 523].forEach((f, i) => tone({ f, dur: 0.12, type: 'triangle', vol: 0.18, at: 1.5 + i * 0.1 })); },
+  flush() { noise({ dur: 0.8, from: 2200, to: 300, vol: 0.14 }); },
+  knock() { [0, 0.14].forEach((at) => tone({ f: 190, to: 120, dur: 0.07, type: 'square', vol: 0.18, at })); },
+  fall() { tone({ f: 700, to: 160, dur: 0.35, type: 'triangle', vol: 0.18 }); noise({ dur: 0.12, from: 400, to: 120, vol: 0.2, at: 0.33 }); },
+  horn() { [330, 415].forEach((f) => tone({ f, dur: 0.22, type: 'square', vol: 0.08 })); },
+  tick() { [0, 0.3, 0.6].forEach((at) => tone({ f: 1200, dur: 0.04, type: 'square', vol: 0.1, at })); },
+  cut() { tone({ f: 400, to: 60, dur: 0.4, type: 'sawtooth', vol: 0.13 }); },
   bip() { tone({ f: 880, dur: 0.05, type: 'square', vol: 0.1 }); },
 };
 
@@ -127,8 +137,13 @@ const SONGS = {
   morning: { tempo: 120, key: 67, chords: [[0, 4, 7], [-5, -1, 2], [-3, 0, 4], [-7, -3, 0]], lead: 'square', pat: [[0, 2, 1, 2, 3, 2, 1, 2], [3, 3, 2, -1, 1, 2, 0, -1]] },
   afternoon: { tempo: 112, key: 65, chords: [[2, 5, 9], [-5, -1, 2], [0, 4, 7], [-7, -3, 0]], lead: 'square', pat: [[0, -1, 2, 1, -1, 3, 2, -1], [1, 2, 3, 2, 1, -1, 0, -1]] },
   noon: { tempo: 126, key: 62, chords: [[0, 4, 7], [5, 9, 12], [-3, 0, 4], [7, 11, 14]], lead: 'square', pat: [[0, 1, 2, 3, 2, 1, 0, 2], [3, -1, 3, 2, 1, -1, 2, -1]] },
-  concert: { tempo: 138, key: 60, chords: [[0, 4, 7], [5, 9, 12], [7, 11, 14], [5, 9, 12]], lead: 'square', pat: [[0, 2, 4, 2, 7, 4, 2, 0], [4, 5, 7, 9, 7, 5, 4, 2]] },
-  summer: { tempo: 112, key: 62, chords: [[0, 4, 7], [-3, 0, 4], [5, 9, 12], [7, 11, 14]], lead: 'square', pat: [[0, -1, 4, 2, 0, -1, 7, -1], [4, 2, 0, -1, 2, 4, 5, -1]] },
+  concert: { tempo: 138, key: 60, chords: [[0, 4, 7], [5, 9, 12], [7, 11, 14], [5, 9, 12]], lead: 'square', pat: [[0, 1, 2, 1, 3, 2, 1, 0], [2, 3, 4, 5, 4, 3, 2, 1]] },
+  summer: { tempo: 112, key: 62, chords: [[0, 4, 7], [-3, 0, 4], [5, 9, 12], [7, 11, 14]], lead: 'square', pat: [[0, -1, 2, 1, 0, -1, 3, -1], [2, 1, 0, -1, 1, 2, 3, -1]] },
+  spring: { tempo: 116, key: 64, chords: [[0, 4, 7], [5, 9, 12], [-3, 0, 4], [-5, -1, 2]], lead: 'triangle', pat: [[0, 2, 3, 2, 1, -1, 2, 3], [3, 2, 1, 0, 1, 2, -1, 1]] },
+  blossom: { tempo: 128, key: 67, chords: [[0, 4, 7], [-3, 0, 4], [2, 5, 9], [-5, -1, 2]], lead: 'square', pat: [[0, -1, 0, 2, 3, -1, 2, -1], [1, 3, 2, -1, 0, 2, 1, -1]] },
+  heat: { tempo: 98, key: 60, chords: [[0, 4, 7], [-2, 2, 5], [-7, -3, 0], [0, 4, 7]], lead: 'square', pat: [[0, -1, -1, 2, 1, -1, 3, -1], [2, -1, 1, -1, 0, 1, 2, -1]] },
+  september: { tempo: 134, key: 62, chords: [[0, 4, 7], [0, 4, 7], [5, 9, 12], [-5, -1, 2]], lead: 'square', pat: [[0, 0, 2, 0, 3, 0, 2, 1], [3, 2, 3, 1, 2, 1, 0, -1]] },
+  dusk: { tempo: 108, key: 59, chords: [[0, 3, 7], [5, 8, 12], [-2, 2, 5], [-5, -1, 2]], lead: 'triangle', pat: [[0, 1, 2, -1, 3, 2, -1, 1], [2, -1, 3, 1, 0, -1, 1, 2]] },
   fog: { tempo: 84, key: 58, chords: [[0, 4, 7, 11], [-3, 0, 4, 7], [2, 5, 9, 12], [-5, -1, 2, 5]], lead: 'triangle', pat: [[0, -1, 2, 4, -1, 2, -1, -1], [4, -1, 2, -1, 1, -1, 0, -1]] },
   blackout: { tempo: 66, key: 60, chords: [[0, 4, 7], [-3, 0, 4], [-7, -3, 0], [-5, -1, 2]], lead: 'triangle', pat: [[0, -1, 2, -1, 4, -1, 2, -1], [1, -1, -1, 0, 2, -1, -1, -1]] },
   night: { tempo: 78, key: 57, chords: [[0, 3, 7], [-4, 0, 3], [-2, 2, 5], [-5, -2, 2]], lead: 'triangle', pat: [[0, -1, 1, -1, 2, -1, 1, -1], [3, -1, 2, -1, 1, 0, -1, -1]] },
@@ -163,10 +178,11 @@ function scheduleMusic() {
     const at = Math.max(0, music.next - ctx.currentTime);
     const bar = Math.floor(music.step / 8), i = music.step % 8;
     const chord = s.chords[bar % s.chords.length];
-    const tones = [...chord, chord[0] + 12];
+    // au-delà de l'accord on monte d'une octave : sans ça, une note hors accord valait NaN et la musique se taisait
+    const note = (n) => chord[n % chord.length] + 12 * Math.floor(n / chord.length);
     const pat = s.pat[Math.floor(bar / s.chords.length) % s.pat.length];
     const n = pat[i];
-    if (n >= 0) tone({ f: midi(s.key + 12 + tones[n]), dur: stepDur * 0.9, type: s.lead, vol: 0.055, at });
+    if (n >= 0) tone({ f: midi(s.key + 12 + note(n)), dur: stepDur * 0.9, type: s.lead, vol: 0.055, at });
     if (i === 0 || i === 4) tone({ f: midi(s.key - 12 + chord[0]), dur: stepDur * 1.8, type: 'triangle', vol: 0.11, at });
     if (i === 2 || i === 6) tone({ f: midi(s.key - 12 + chord[2]), dur: stepDur * 0.8, type: 'triangle', vol: 0.07, at });
     if (i % 2 === 1) noise({ dur: 0.03, from: 6000, to: 8000, vol: 0.03, at });

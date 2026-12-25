@@ -11,6 +11,21 @@ const marquerFiche = (num) => { const f = lire('jj-fiches', []); if (!f.includes
 
 // Une seule nouveauté mise en avant par niveau (GDD §4) ; `img` = texture du jeu.
 export const FICHES = {
+  13: { heure: 'matin de printemps', histoire: 'Dégât des eaux au 2e ! La vanne est au sous-sol.', but: 'Ramasse les 10 tasses.',
+    nouveau: [['f_vanne', 'L’<b>eau</b> fait glisser João et l’empêche de sauter. Ferme la <b>vanne rouge</b> (▲ devant) : l’eau s’en va et la tasse grise est enfin prête.']],
+    famille: [['charlie_0', 'Charlie sait où est la vanne, Eugénie l’espresso.']] },
+  14: { heure: 'midi en fleurs', histoire: 'Tout le monde a la même idée en même temps.', but: 'Ramasse les 11 tasses, puis file à l’ascenseur.',
+    nouveau: [['f_toboggan', 'Le <b>toboggan</b> : ▼ sous l’arche rouge, tu descends de 2 étages et tu sonnes ce que tu percutes. On ne le remonte pas.'], ['f_wc', 'La <b>porte des WC</b> : au vert, ▲ et c’est un raccourci. Au rouge, c’est occupé… et ça sort vite !']],
+    famille: [['charlie_0', 'Charlie rêve du toboggan, Eugénie l’espresso.']] },
+  15: { heure: 'canicule', histoire: 'On lave le 2e à grande eau. Panneau jaune !', but: 'Ramasse les 12 tasses, puis file à l’ascenseur.',
+    nouveau: [['f_mop', 'Le <b>sol lavé</b> : tu files tout droit jusqu’au bout. HOP pour en sortir, ou attends que ça sèche. Bourrage s’y étale aussi : attire-le !']],
+    famille: [['eugenie_0', 'Eugénie te lance des <b>chaussons</b> qui accrochent.']] },
+  16: { heure: 'matin de septembre', histoire: 'Un canapé cherche sa place, étage après étage.', but: 'Ramasse les 12 tasses, puis file à l’ascenseur.',
+    nouveau: [['f_sofa', 'Le <b>canapé</b> pousse tout devant lui et ne se saute pas. Il sonne les ennuis : marche derrière, ou change d’étage.']],
+    famille: [['charlie_0', 'Charlie compte les allers-retours, Eugénie l’espresso.']] },
+  17: { heure: 'soir d’automne', histoire: 'L’électricien répare le 2e. Il prévient avant de couper.', but: 'Ramasse les 12 tasses, puis file à l’ascenseur.',
+    nouveau: [['f_escabeau', 'L’<b>escabeau</b> barre le couloir : ▼ tout près pour passer dessous. Toutes les 10 s, <b>noir pendant 3 s</b> : repère les ennuis avant.']],
+    famille: [['charlie_0', 'Charlie te guide, Eugénie l’espresso, Popcorn aboie sur Pivotin.']] },
   1: { heure: 'aube', histoire: '6 h du matin. Le bureau dort encore, sauf deux ennuis.', but: 'Ramasse les 8 tasses de café.',
     nouveau: [['pourriel_face', '<b>Pourriel</b>, l’enveloppe à ailes, te poursuit partout.'], ['gobetout_profil', '<b>Gobetout</b>, l’aspirateur, fait ses allers-retours sans te voir.'], ['box', 'Pousse le <b>carton</b> sur eux, ou saute dessus avec HOP.']] },
   2: { heure: 'matin', histoire: 'Les collègues arrivent, Gobetout a pris de la vitesse.', but: 'Ramasse toutes les tasses.',
@@ -97,6 +112,7 @@ function htmlCommentJouer(img, tactile) {
     <h3>Bouger</h3>
     ${ligne(T.marche, 'Marcher.')}
     ${ligne(T.monte, 'Escalier, porte, ascenseur. Tout près suffit : João y va seul.')}
+    ${ligne(im('f_toboggan'), 'Toboggan : ▼ sous l’arche rouge.')}
     ${ligne(im('trap'), '▼ sur la plaque rayée : la trappe s’ouvre, l’ennui reste coincé.')}
     <h3>Se défendre</h3>
     ${ligne(T.hop, 'Sauter. Retombe sur un ennui : il est <b>sonné 4 s</b>, tu passes.')}
@@ -106,7 +122,7 @@ function htmlCommentJouer(img, tactile) {
     <h3>Attention</h3>
     ${ligne(im('pourriel_face'), 'Un ennui pas sonné te touche : une vie perdue. La fiche de chaque niveau te dit sa manie.')}
     <h3>Micro (en option)</h3>
-    <p class="jj-micro">« gauche », « droite », « stop », « monte », « descends », « porte », « trappe », « lumière », « saute », « lance ».</p>`;
+    <p class="jj-micro">« gauche », « droite », « stop », « monte », « descends », « porte », « trappe », « lumière », « vanne », « toboggan », « dessous », « saute », « lance ».</p>`;
 }
 
 function htmlFiche(L, img) {

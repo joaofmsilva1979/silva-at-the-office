@@ -1,6 +1,6 @@
 # Silva @ the office
 
-Jeu de plateforme-puzzle vertical (smartphone) avec João : ramasser toutes les tasses de café de chaque niveau en évitant les ennuis de bureau. 12 niveaux, installable comme une app (PWA).
+Jeu de plateforme-puzzle vertical (smartphone) avec João : ramasser toutes les tasses de café de chaque niveau en évitant les ennuis de bureau. 17 niveaux, installable comme une app (PWA).
 
 Jouer : https://joaofmsilva1979.github.io/silva-at-the-office/ · Installer : https://joaofmsilva1979.github.io/silva-at-the-office/install.html
 
